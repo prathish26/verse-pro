@@ -1,6 +1,10 @@
 # Verse Pro
 
-Listens to the preacher and puts the Bible verse on the screen. It runs fully on this computer; no sound leaves it.
+Listens to the preacher and puts the Bible verse on the screen.
+
+**Web version: https://prathish26.github.io/verse-pro/** Open it in Google Chrome. Chrome turns the speech into words, so the sound goes to Google and it needs internet. It works with a projector window, OBS and vMix.
+
+**PC version** (the rest of this page): runs fully on this computer; no sound leaves it. It also works with ProPresenter.
 
 ## Set up on a new computer
 Windows with an NVIDIA card. Install [uv](https://docs.astral.sh/uv/), download this project, and double-click `setup.cmd` once (it downloads about 6 GB). The program runs on that computer; GitHub only stores it.
@@ -30,5 +34,7 @@ If Verse Pro runs on a different computer, tick *Let other computers on this net
 Tamil IRV, English KJV and WEB, Malayalam 1910 and IRV, Telugu, Hindi and Kannada IRV. The IRV and Malayalam 1910 texts are CC BY-SA 4.0: keep *Show the Bible version name* on when you use them. The Tamil O.V. text is not part of this project, because its source states no licence. If you have the right to use it, `tools/build_bible.py` shows the file it reads.
 
 ## For developers
+`tools/build_site.py` makes the web version in `site/` from `web/`, `versepro/` and `online/`; it is published from the `gh-pages` branch. `tests/online.mjs` and `tests/online_clips.mjs` check it in real Chrome.
+
 `.venv\Scripts\python -m pytest tests` runs the checks. `python -m tests.evaluate 1` plays the spoken test clips (computer-made voices) through the real listener; add `near` or `hall` for echo and noise.
 Another computer needs an NVIDIA card with about 3 GB free for good speed; without one a smaller, weaker model is used.

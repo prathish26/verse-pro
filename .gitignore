@@ -4,3 +4,4 @@ shots/
 tests/audio/
 __pycache__/
 .pytest_cache/
+site/

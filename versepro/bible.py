@@ -44,13 +44,18 @@ def stems(text):
 class QuoteFinder:
     """Suggests the verse being quoted, from rare words shared with the last few seconds of speech."""
     def __init__(self, bible, versions):
+        for _ in self.build(bible, versions): pass
+    def build(self, bible, versions):
+        """Yields now and then, so a page can do other work in between."""
         self.index = {}
         for ver in versions:
-            refs, post = [], defaultdict(list)
+            refs, post, size = [], defaultdict(list), []
             for i, (r, (_, t)) in enumerate(bible.v[ver].items()):
-                refs.append(r)
-                for s in set(stems(t)): post[s].append(i)
-            n = len(refs); self.index[ver] = (refs, {s: (np.array(p, np.int32), math.log(n / len(p))) for s, p in post.items() if len(p) < n / 12}, np.array([max(len(set(stems(bible.v[ver][r][1]))), 6) for r in refs], np.float32))
+                u = set(stems(t)); refs.append(r); size.append(max(len(u), 6))
+                for s in u: post[s].append(i)
+                if i % 150 == 149: yield
+            n = len(refs); self.index[ver] = (refs, {s: (np.array(p, np.int32), math.log(n / len(p))) for s, p in post.items() if len(p) < n / 12}, np.array(size, np.float32))
+            yield
     def find(self, text, ver, need=4):
         refs, post, size = self.index[ver]
         words = list(dict.fromkeys(stems(text)[-30:]))
