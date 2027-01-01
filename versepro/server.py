@@ -184,7 +184,7 @@ def make(app):
         return w
     async def up(a): app.loop = asyncio.get_running_loop(); a["q"] = asyncio.create_task(app.index_quotes())
     async def down(a): app.listener.stop()
-    a = web.Application(); a.add_routes([web.get("/", page("operator.html")), web.get("/output", page("output.html")), web.get("/ws", ws)])
+    a = web.Application(); a.add_routes([web.get("/", page("operator.html")), web.get("/output", page("output.html")), web.get("/ws", ws), web.static("/fonts", ROOT / "web/fonts")])
     a.on_startup.append(up); a.on_cleanup.append(down); return a
 def safe_devices():
     try: return devices()

@@ -38,3 +38,5 @@ Tamil IRV, English KJV and WEB, Malayalam 1910 and IRV, Telugu, Hindi and Kannad
 
 `.venv\Scripts\python -m pytest tests` runs the checks. `python -m tests.evaluate 1` plays the spoken test clips (computer-made voices) through the real listener; add `near` or `hall` for echo and noise.
 Another computer needs an NVIDIA card with about 3 GB free for good speed; without one a smaller, weaker model is used.
+
+Fonts in `web/fonts` are under the SIL Open Font License, see `LICENSE.txt` there. `tests/look.mjs` takes pictures of the web version.
