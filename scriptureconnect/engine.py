@@ -111,7 +111,7 @@ class Engine:
                 await asyncio.sleep(wait); wait = min(wait * 2, 10)
                 if self.link is a and self.state not in ("on", "check"): await self._open(a)
     def lost(self, why):
-        self.now = Shown(); self.now_ref = None; self.visible = None
+        self.now = Shown(); self.now_ref = None; self.visible = None; self.last = None   # after this nothing is known to be on the wall
         for e in self.queue: self.mark(e, "waiting", "VerseView was away. Project it only if it is still wanted.")
         self.queue.clear(); self.note("link", "Connection to VerseView lost", False); self.set_state("again" if self.s["reconnect"] else "gone", why)
     async def disconnect(self, say=True):
@@ -131,8 +131,10 @@ class Engine:
     # ---- what VerseView shows
     def book_of(self, title):
         if title in self.names: return self.names[title]
-        r = self.find.strict.parse(f"{title} 1") if title else []
-        return r[0].book if r and r[0].kind == "ref" else None
+        m = re.match(r"(.*?)\(([^()]*)\)\s*$", title)      # both languages: either name will do
+        for name in (*(m.groups() if m else ()), title):
+            r = self.find.strict.parse(f"{name.strip()} 1") if name.strip() else []
+            if r and r[0].kind == "ref": return r[0].book
     def read(self, x):
         """The reference on the wall, or None for a song, a slide or an unknown book name."""
         v = x.verses; b = self.book_of(x.book)

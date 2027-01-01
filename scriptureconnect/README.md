@@ -23,9 +23,9 @@ Version 10.1 and 11 can require a PIN: `POST /vvauth {"pin":"…"}`, then header
 
 Where this comes from, and how sure it is:
 - Version 10: the official page code and readme, https://github.com/verseview/remoteverseview10
-- Version 8.4.0.3: the server code of the program, in the public repository psyirius/VerseVIEW-t5
+- Version 8.4.0.3: **tested with the real program** on 1 January 2027 (its internal name is still `verseview7`)
 - PIN: the page of a version 11 copy and the client of joel-devbox/voice-assist-for-verseview
-- **Version 7 and 7.2: not seen.** The official package is refused by the download server. Its readme text and the 8.4 server point to the same protocol. The connection test checks it with command 7, without showing anything.
+- **Version 7 and 7.2: not seen.** The official package is refused by the download server. The 8.4 program, of the same line, uses this protocol. The connection test checks it with command 7, without showing anything.
 
 The chapter counting differs between versions, so nothing is sent before command 7 has shown which one answers. Older versions get command 1, which has no positions. After each verse, command 9 is read: only when it reports the same book, chapter and verse does the dashboard say "On the wall". It is VerseView's own word, not a look at the LED wall. When it reports another verse, automation pauses.
 The remote shows one verse at a time, so a range starts at its first verse.
@@ -37,7 +37,11 @@ Developer: the same file uses `.venv` (`setup.cmd`, or `pip install aiohttp rapi
 Settings and connection: `data/scripture-connect.json`, only on that computer. The PIN is stored there as plain text.
 
 ## Tests
-All of them use a **simulated** VerseView (`tests2/mock_verseview.py`).
+With a **real** VerseView 8.4.0 (it shows many verses, so never during a service):
+- `python -m tests2.real 127.0.0.1 50000`: first and last verse of all 66 books, each confirmed by VerseView. Passed with Tamil, Spanish, and English with Malayalam as the main Bible, one or two languages.
+- `node tests2/speech_real.mjs ta`: real speech recognition of Chrome into the real VerseView
+
+With a **simulated** VerseView (`tests2/mock_verseview.py`):
 - `python -m pytest tests2`: references, both protocol versions, modes, corrections, duplicates, lost connection, takeover, emergency stop
 - `node tests2/ui.mjs classic|ten`: the dashboard in Chrome (`PW` = path of playwright-core)
 - `node tests2/speech.mjs ta|en`: real speech recognition of Chrome with computer-made voices

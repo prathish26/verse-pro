@@ -9,12 +9,15 @@ class Shown:
     title: str = ""; text: str = ""; text2: str = ""
     @property
     def empty(self): return not (self.title or self.text or self.text2)
+    def _split(self):
+        """With two languages a real VerseView 8.4 writes "1 Corinthians ( 1 கொரிந்தியர் ) 16": the chapter is the last number."""
+        return re.search(r"^(.*[^\W\d_].*?)\s*\b(\d+)\s*(?::.*)?$", self.title.strip(), re.S)
     @property
     def chapter(self):
-        m = re.search(r"[^\W\d_]\D*?(\d+)", self.title); return int(m[1]) if m else 0
+        m = self._split(); return int(m[2]) if m else 0
     @property
     def book(self):
-        m = re.search(r"^(.*?[^\W\d_]\D*?)\s*\d+", self.title); return m[1].strip() if m else ""
+        m = self._split(); return m[1].strip() if m else ""
     @property
     def verses(self):
         """Verse numbers at the start of the text; two when the program shows two verses at once."""

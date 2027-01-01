@@ -6,7 +6,7 @@ from versepro.books import NAMES
 from scriptureconnect.refs import COUNTS
 TA = NAMES["ta"]; EN = [n.replace("Psalms", "Psalm") for n in NAMES["en"]]
 class Mock:
-    def __init__(self, kind="classic", books=TA, pin="", two=False, shift=0, slow=0): self.kind, self.books, self.pin, self.two, self.shift, self.slow = kind, books, pin, two, shift, slow; self.at = None; self.log = []; self.server = None; self.port = 0; self.deaf = False; self.commands = []
+    def __init__(self, kind="classic", books=TA, pin="", two=False, both=False, shift=0, slow=0): self.kind, self.books, self.pin, self.two, self.both, self.shift, self.slow = kind, books, pin, two, both, shift, slow; self.at = None; self.log = []; self.server = None; self.port = 0; self.deaf = False; self.commands = []
     async def start(self, port=0): self.server = await asyncio.start_server(self.serve, "127.0.0.1", port or self.port); self.port = self.server.sockets[0].getsockname()[1]; return self
     async def stop(self): self.server.close(); await self.server.wait_closed()
     def slide(self, v):
@@ -14,7 +14,7 @@ class Mock:
         return [v]
     def content(self):
         if not self.at: return ("", "", "") if self.kind == "ten" else None
-        b, c, v = self.at; return f"{self.books[b]} {c}", "<BR>".join(f"{x} simulated text" for x in self.slide(v)), f"{v} simulated second text"
+        b, c, v = self.at; return f"{NAMES['en'][b]} ( {self.books[b]} ) {c}" if self.both else f"{self.books[b]} {c}", "<BR>".join(f"{x} simulated text" for x in self.slide(v)), f"{v} simulated second text"
     def show(self, b, c, v): self.at = (b, c, v + self.shift); self.log.append(self.at)
     def reply(self, n, val):
         ten = self.kind == "ten"

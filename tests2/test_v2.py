@@ -111,3 +111,25 @@ async def test_no_answer(e, m): m.deaf = True; e.project([42, 3, 16, 0]); await 
 def test_settings_stay(tmp_path):
     async def go(): e = Engine(tmp_path / "a.json"); e.set({"port": 50123, "mode": "auto", "timeout": 99}); f = Engine(tmp_path / "a.json"); assert (f.s["port"], f.s["mode"], f.s["timeout"]) == (50123, "auto", 20)
     asyncio.run(go())
+
+
+def test_title_in_two_languages():
+    """The form a real VerseView 8.4 uses when two Bibles are shown."""
+    from scriptureconnect.adapters import Shown
+    e = Engine(); ta = __import__("versepro.books", fromlist=["NAMES"]).NAMES
+    for b in range(66):
+        for t in (f"{ta['en'][b]} ( {ta['ta'][b]} ) 1", f"{ta['ta'][b]} ({ta['en'][b]} ) 1", f"{ta['en'][b]} 1", f"{ta['ta'][b]} 1"):
+            s = Shown(t, "1 x"); assert (e.book_of(s.book), s.chapter) == (b, 1), t
+    s = Shown("1 Corinthians ( 1 \u0d15\u0d4a\u0d30\u0d3f\u0d28\u0d4d\u0d24\u0d4d\u0d2f\u0d7c ) 16", "24 x"); assert (e.book_of(s.book), s.chapter, s.verses) == (45, 16, [24])
+
+
+def test_same_verse_after_verseview_was_closed():
+    """Seen with the real program: it was closed and opened again, and the same verse was wrongly held back as a repetition."""
+    async def go():
+        m = await Mock().start(); e = Engine(); e.s.update(mode="auto", port=m.port, hold=0, timeout=1); await e.connect(); e.heard("John 3:16", "en", True); await asyncio.sleep(1)
+        assert m.at == (42, 3, 16); await m.stop(); end = time.time() + 15
+        while e.state == "on" and time.time() < end: await asyncio.sleep(.05)
+        m.at = None; await m.start()
+        while e.state != "on" and time.time() < end: await asyncio.sleep(.05)
+        e.heard("John 3:16", "en", True); await asyncio.sleep(1); assert m.at == (42, 3, 16); await e.disconnect(); await m.stop()
+    asyncio.run(go())
