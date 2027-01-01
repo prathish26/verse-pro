@@ -1,29 +1,32 @@
 <!doctype html><html lang="ta"><meta charset="utf-8"><title>Verse Pro output</title><meta name="viewport" content="width=device-width">
 <style>
+@font-face{font-family:"Mukta Malar";font-weight:700;font-display:swap;src:url(fonts/mukta-malar-bold.ttf)}
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:transparent}
-body{font-family:"Mukta Malar","Nirmala UI","Noto Sans Tamil","Noto Sans Malayalam","Noto Sans Telugu","Segoe UI",sans-serif;color:#fff}
+body{font-family:"Mukta Malar","Nirmala UI","Noto Sans Tamil","Noto Sans Malayalam","Noto Sans Telugu","Segoe UI",sans-serif;font-weight:700;color:#fff}
 body.solid{background:#000}
 #box{position:fixed;opacity:0;transition:opacity .35s ease;display:flex;flex-direction:column;overflow:hidden}
 #box.on{opacity:1}@media(prefers-reduced-motion:reduce){#box{transition:none}}
-.lower #box{left:5vw;right:5vw;bottom:5.5vh;max-height:44vh;padding:2.4vh 2.4vw 2.2vh}
-.full #box{inset:0;padding:8vh 8vw;justify-content:center;text-align:center}
-.part+.part{margin-top:.55em;opacity:.9}
-.part p{line-height:1.38;text-wrap:pretty;overflow-wrap:break-word}
+.lower #box{left:5vw;right:5vw;bottom:5.5vh;max-height:44vh;padding:2.6vh 2.8vw 2.4vh 3.1vw;border-radius:1.8vh}
+.full #box{inset:0;padding:8vh 9vw;justify-content:center;text-align:center}
+.part+.part{margin-top:.5em;padding-top:.45em;position:relative}
+.part+.part::before{content:"";position:absolute;top:0;left:0;width:100%;height:max(1px,.15vh);background:currentColor;opacity:.22}.full .part+.part::before{left:42%;width:16%}
+.part p{line-height:1.38;text-wrap:pretty;overflow-wrap:break-word}.full .part p{text-wrap:balance}
 .part:nth-child(n+2) p{font-size:.72em}
-.ref{font-size:.62em;font-weight:700;line-height:1.5}
+.ref{font-size:.66em;line-height:1.5}
 .part:nth-child(n+2) .ref{font-size:.5em}
-#credit{font-size:max(10px,1.7vh);opacity:.7;margin-top:1.2vh}
-.navy #box{background:rgba(11,22,48,.9)}.navy .ref{color:#f4c35a}
-.light #box{background:rgba(252,250,245,.95);color:#1b1a17}.light .ref{color:#9a3b12}
-.clear #box{background:none;text-shadow:0 0 .12em #000,0 .05em .22em #000,0 0 .5em rgba(0,0,0,.8)}.clear .ref{color:#ffd978}
+#credit{font-size:max(10px,1.5vh);opacity:.6;margin-top:1.1vh}
+.navy #box{background:linear-gradient(100deg,rgba(40,14,30,.97),rgba(24,13,34,.94))}.navy .ref{color:#f3cf7c}.navy.lower #box::before,.light.lower #box::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5vw;background:#e9bd5e}
+.navy.full #box{background:radial-gradient(90% 80% at 50% 38%,#4a1a38,#1d0c1c 72%)}
+.light #box{background:rgba(255,255,255,.97);color:#22131c}.light .ref{color:#9b1f33}.light.lower #box::before{background:#9b1f33}.light.full #box{background:radial-gradient(90% 80% at 50% 38%,#fff,#ece6ee)}
+.clear #box{text-shadow:0 .04em .14em rgba(0,0,0,.75),0 0 .5em rgba(0,0,0,.55)}.clear.lower #box{inset:auto 0 0;border-radius:0;max-height:none;padding:9vh 6vw 5vh;background:linear-gradient(transparent,rgba(0,0,0,.62) 38%,rgba(0,0,0,.84))}.clear .ref{color:#ffdc8a}
 </style><body><div id="box"><div id="parts"></div><div id="credit"></div></div>
 <script src="screen.js"></script>
 <script>
 const q=new URLSearchParams(location.search),B=document.body,box=document.getElementById('box'),P=document.getElementById('parts'),C=document.getElementById('credit');
 if(q.has('solid'))B.classList.add('solid');
 let look={style:'navy',layout:'lower',scale:1,credit:true},slide=null,seen='';
-function fit(){const full=(q.get('layout')||look.layout)==='full',H=innerHeight;let s=H*(full?.066:.046)*look.scale;const max=full?H*.84:H*.44;
-  P.style.fontSize=s+'px';for(let i=0;i<40&&(box.scrollHeight>(full?H:max)+1||P.scrollHeight>max*.94);i++){s*=.95;P.style.fontSize=s+'px'}}
+function fit(){const full=(q.get('layout')||look.layout)==='full',H=innerHeight;let s=H*(full?.066:.046)*look.scale;const max=full?H*.84:H*.44,room=full?H:B.classList.contains('clear')?H*.56:max;
+  P.style.fontSize=s+'px';for(let i=0;i<40&&(box.scrollHeight>room+1||P.scrollHeight>max*.94);i++){s*=.95;P.style.fontSize=s+'px'}}
 function draw(){B.className=(q.has('solid')?'solid ':'')+(q.get('layout')||look.layout)+' '+(q.get('style')||look.style);
   P.replaceChildren(...(slide?slide.parts:[]).map(x=>{const d=document.createElement('div'),r=document.createElement('div'),p=document.createElement('p');d.className='part';d.lang=x.lang;r.className='ref';r.textContent=x.ref;p.textContent=x.text;d.append(r,p);return d}));
   C.textContent=look.credit&&slide?slide.parts.map(x=>x.version+(/CC BY/.test(x.credit)?' · '+x.credit.replace(/, eBible.org$/,''):'')).join('  |  '):'';fit()}
@@ -31,5 +34,5 @@ function on(m){if(m.look)look=m.look;if('slide'in m)slide=m.slide;const id=JSON.
   const vis='visible'in m?m.visible:box.classList.contains('on');
   if(id!==seen&&box.classList.contains('on')&&vis){box.classList.remove('on');setTimeout(()=>{draw();box.classList.add('on')},220)}else{if(vis||m.look)draw();box.classList.toggle('on',!!(vis&&slide))}seen=id}
 function go(){const w=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws?role=output`);w.onmessage=e=>on(JSON.parse(e.data));w.onclose=()=>setTimeout(go,1000)}
-addEventListener('resize',fit);document.fonts.ready.then(fit);go();
+addEventListener('resize',fit);document.fonts.load('700 20px "Mukta Malar"','அA').then(fit).catch(()=>{});go();
 </script></body></html>
