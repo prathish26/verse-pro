@@ -3,6 +3,10 @@ const LANG={ta:'ta-IN',en:'en-IN',ml:'ml-IN',te:'te-IN',hi:'hi-IN',kn:'kn-IN'},S
 const W=new Worker('worker.js',{type:'module'}),ch=new BroadcastChannel('versepro');let sock,cfg={},screen0={};
 const db=()=>new Promise((y,n)=>{const r=indexedDB.open('versepro',1);r.onupgradeneeded=()=>r.result.createObjectStore('own');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
 const store=async(mode,f)=>{const d=await db();return new Promise((y,n)=>{const r=f(d.transaction('own',mode).objectStore('own'));r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)})};
+// the user's own background pictures and videos stay in this browser
+const big=f=>store('readwrite',s=>s.put(f[1],f[0])),urls={};window.OWN={list:async()=>(await store('readonly',s=>s.get('bgs')))||[],url:async id=>urls[id]||=URL.createObjectURL(await store('readonly',s=>s.get('bg:'+id))),
+  add:async f=>{const id=(f.type[0]==='v'?'v':'i')+Date.now();await big(['bg:'+id,f]);await big(['bgs',[...await window.OWN.list(),{id,name:f.name.replace(/\.\w+$/,'').slice(0,60)}]]);navigator.storage?.persist?.();return id},
+  del:async id=>{await store('readwrite',s=>s.delete('bg:'+id));await big(['bgs',(await window.OWN.list()).filter(x=>x.id!==id)])}};
 ch.onmessage=e=>{if(e.data.hello&&screen0.look)ch.postMessage({msg:JSON.stringify(screen0)})};
 W.onmessage=async e=>{const d=e.data;if(d.owned){try{await store('readwrite',s=>s.put(d.owned,'bible'))}catch{sock.onmessage({data:JSON.stringify({error:'This browser did not keep the file. Choose it again next time.'})})}return}
   const m=JSON.parse(d.text);if(m.save){localStorage.versepro=JSON.stringify(m.save);cfg=m.save;return}if('listen'in m)return m.listen?listen(m.listen):hush();
@@ -62,6 +66,6 @@ addEventListener('DOMContentLoaded',()=>{document.body.classList.add('online');c
   const mic=$q('webmic'),fill=async ask=>{if(ask)try{(await navigator.mediaDevices.getUserMedia({audio:true})).getTracks().forEach(t=>t.stop())}catch{return}const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.label&&!/^(default|communications)$/.test(x.deviceId)),v=localStorage.versepromic||'';mic.replaceChildren(...[['','Default microphone'],...d.map(x=>[x.deviceId,x.label])].map(([a,b])=>{const o=document.createElement('option');o.value=a;o.textContent=b;return o}));mic.value=v;if(mic.value!==v)mic.value=''};
   if(PICK){$q('pickmic').hidden=false;fill();$q('micask').onclick=()=>fill(true);mic.onchange=()=>{localStorage.versepromic=mic.value;track?.stop();track=null;tap?.disconnect();tap=null;if(want)listen(want)}}
   if(!Speech)$q('nospeech').hidden=false;
-  $q('screen').onclick=()=>open('output.html?solid&layout=full','verseproscreen','popup,width=1280,height=720');
+  $q('screen').onclick=()=>open('output.html?solid'+($q('projfull').checked?'&fill':''),'verseproscreen','popup,width=1280,height=720');
   $q('ownf').onchange=async e=>{const f=e.target.files[0];if(!f)return;W.postMessage({own:{text:await f.text(),name:$q('ownn').value}});e.target.value=''}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

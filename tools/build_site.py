@@ -21,7 +21,8 @@ def page(src, *rep):
 (S / "index.html").write_text(page("operator.html", ('src="/output"', 'src="output.html"'), ("location.origin+'/output'", "new URL('output.html',location.href).href"), ("<script>\nconst $=", '<script src="page.js"></script>\n<script>\nconst $=')), encoding="utf-8", newline="\n")
 (S / "output.html").write_text(page("output.html", ("<script>\nconst q=", '<script src="screen.js"></script>\n<script>\nconst q=')), encoding="utf-8", newline="\n")
 for n in ("page.js", "screen.js", "worker.js", "tap.js"): shutil.copy(R / "online" / n, S / n)
-shutil.copytree(R / "web/fonts", S / "fonts")
+shutil.copy(R / "web/looks.js", S / "looks.js")
+for n in ("fonts", "bg", "looks"): shutil.copytree(R / "web" / n, S / n)
 h = hashlib.sha1(b"".join(p.read_bytes() for p in sorted(S.rglob("*")) if p.is_file())).hexdigest()[:10]
 (S / "sw.js").write_text((R / "online/sw.js").read_text().replace("BUILD", h), newline="\n"); (S / ".nojekyll").touch()
 print("site", h, round(sum(p.stat().st_size for p in S.rglob("*") if p.is_file()) / 1e6, 1), "MB")

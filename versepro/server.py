@@ -1,5 +1,5 @@
 """Verse Pro server: operator screen, output page and live control."""
-import asyncio, json, os, sys, time, webbrowser
+import asyncio, json, os, re, sys, time, webbrowser
 from collections import deque
 from pathlib import Path
 from urllib.parse import urlparse
@@ -11,10 +11,11 @@ from .listen import Listener, devices
 from .parser import Parser, tidy
 ROOT = Path(__file__).parents[1]; PORT = int(os.environ.get("VERSEPRO_PORT", 4510))
 DEFAULTS = {"primary": "taov", "secondary": "eng-kjv2006", "langs": ["ta", "en"], "auto": True, "threshold": 0.8, "quotes": True, "device": None, "channel": 0,
-  "style": "navy", "layout": "lower", "scale": 1.0, "credit": True, "network": False,
+  "style": "navy", "layout": "lower", "scale": 1.0, "credit": True, "tone": "", "bg": "", "dim": 0.3, "stay": False, "fonts": {"ta": "", "te": "", "ml": "", "en": "", "hi": "", "kn": ""}, "network": False,
   "obs": {"on": False, "host": "127.0.0.1", "port": 4455, "password": ""},
   "vmix": {"on": False, "host": "127.0.0.1", "port": 8088, "input": "", "ref_field": "Headline.Text", "text_field": "Description.Text", "text2_field": "", "overlay": ""},
   "propresenter": {"on": False, "host": "127.0.0.1", "port": 50001, "message": "Verse Pro", "stage": False}}
+LOOK = ("style", "layout", "scale", "credit", "tone", "bg", "dim", "stay", "fonts")
 CONNECT = {"obs": OBS, "vmix": VMix, "propresenter": ProPresenter}
 class App:
     def __init__(self, settings_file=None):
@@ -94,7 +95,7 @@ class App:
         b, c, v, e = self.now; one = self.bible.passage(self.s["primary"], *self.now)
         two = self.bible.passage(self.s["secondary"], *self.now) if self.s["secondary"] else None
         return {"at": self.now, "parts": [x for x in (one, two) if x and x["text"]], "last": self.bible.counts[(b, c)]}
-    def look(self): return {k: self.s[k] for k in ("style", "layout", "scale", "credit")}
+    def look(self): return {k: self.s[k] for k in LOOK}
     def publish(self):
         self.send({"slide": self.slide(), "visible": self.visible, "look": self.look()}, True)
         if self.pushing and not self.pushing.done(): self.pushing.cancel()
@@ -141,7 +142,7 @@ class App:
             self.save(); self.send({"settings": self.public()})
             if {"device", "langs", "channel"} & m["values"].keys() and self.listener.run: await self.command({"do": "listen", "on": True}, reply)
             if {"primary", "secondary"} & m["values"].keys(): await self.index_quotes(); self.publish()
-            elif {"style", "layout", "scale", "credit"} & m["values"].keys(): self.send({"look": self.look()}, True)
+            elif set(LOOK) & m["values"].keys(): self.send({"look": self.look()}, True)
         elif do in ("test", "add"):
             k = m["what"]
             try:
@@ -164,6 +165,32 @@ class App:
         vs = [v for v in (self.s["primary"], self.s["secondary"]) if v]
         self.quote = await asyncio.get_running_loop().run_in_executor(None, QuoteFinder, self.bible, vs)
 def local(req): return req.remote in ("127.0.0.1", "::1")
+OWN = ROOT / "data/own"; KINDS = {".jpg": "i", ".jpeg": "i", ".png": "i", ".webp": "i", ".gif": "i", ".mp4": "v", ".webm": "v", ".mov": "v", ".m4v": "v"}
+def own_routes():
+    """The user's own background pictures and videos: kept in data/own, changed only from this computer, readable by the screens."""
+    def check(req):
+        o = req.headers.get("Origin")
+        if not local(req) or req.host.split(":")[0] not in ("localhost", "127.0.0.1") or (o and urlparse(o).netloc != req.host): raise web.HTTPForbidden()
+    def find(req):
+        n = req.match_info["id"]; p = OWN / n
+        if not re.fullmatch(r"[iv]\d+\.\w+", n) or not p.is_file(): raise web.HTTPNotFound()
+        return p
+    names = lambda: json.loads((OWN / "names.json").read_text(encoding="utf-8")) if (OWN / "names.json").exists() else {}
+    def keep(n): (OWN / "names.json").write_text(json.dumps(n, ensure_ascii=False), encoding="utf-8")
+    async def lst(req): check(req); return web.json_response([{"id": k, "name": v} for k, v in names().items() if (OWN / k).is_file()])
+    async def add(req):
+        check(req); name = req.query.get("name", "")[:80]; ext = Path(name).suffix.lower()
+        if ext not in KINDS: return web.json_response({"error": "Use a picture (JPG, PNG, WEBP) or a video (MP4, WEBM)."}, status=400)
+        OWN.mkdir(parents=True, exist_ok=True); i = f"{KINDS[ext]}{time.time_ns() // 1000}{ext}"; tmp = OWN / (i + ".part")
+        try:
+            with tmp.open("wb") as f:
+                async for b in req.content.iter_chunked(1 << 20): f.write(b)
+            tmp.replace(OWN / i)
+        finally: tmp.unlink(missing_ok=True)
+        keep({**names(), i: Path(name).stem}); return web.json_response({"id": i})
+    async def drop(req): check(req); p = find(req); p.unlink(); keep({k: v for k, v in names().items() if k != p.name}); return web.json_response({})
+    async def get(req): return web.FileResponse(find(req))
+    return [web.get("/own", lst), web.post("/own", add), web.delete("/own/{id}", drop), web.get("/own/{id}", get)]
 def make(app):
     page = lambda f: (lambda r: web.FileResponse(ROOT / "web" / f, headers={"Cache-Control": "no-cache"}))
     async def ws(req):
@@ -184,7 +211,7 @@ def make(app):
         return w
     async def up(a): app.loop = asyncio.get_running_loop(); a["q"] = asyncio.create_task(app.index_quotes())
     async def down(a): app.listener.stop()
-    a = web.Application(); a.add_routes([web.get("/", page("operator.html")), web.get("/output", page("output.html")), web.get("/ws", ws), web.static("/fonts", ROOT / "web/fonts")])
+    a = web.Application(); a.add_routes([web.get("/", page("operator.html")), web.get("/output", page("output.html")), web.get("/ws", ws), web.get("/looks.js", page("looks.js")), *(web.static("/" + d, ROOT / "web" / d) for d in ("fonts", "bg", "looks") if (ROOT / "web" / d).is_dir()), *own_routes()])
     a.on_startup.append(up); a.on_cleanup.append(down); return a
 def safe_devices():
     try: return devices()

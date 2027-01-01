@@ -19,6 +19,9 @@ Use a direct feed from the sound mixer, or a microphone close to the preacher. A
 **Show automatically** puts a clearly heard verse on the screen at once. **Ask me first** waits for your yes. Unclear verses always wait for your yes.
 Keys: left and right arrows change the verse, Esc clears the screen, / goes to search.
 
+## Screen design
+Under the preview: **Designs** (28 ready looks, 16 for a full projector screen and 12 to lay over a camera picture), **Background** (16 pictures, 6 films, plain colours, moving light, or your own picture or video), **Fonts** (13 Tamil, 9 Telugu, 7 Malayalam, 13 English, 3 Hindi, 3 Kannada) and **Colour and size**. Your own files stay on your computer: in the browser in the web version, in `data/own` in the PC version. A font is loaded from the internet the first time it is used; without internet the built-in font is shown.
+
 ## Connect
 **OBS**: add a *Browser* source with `http://localhost:4510/output`, 1920 x 1080. Or switch on Tools → WebSocket Server Settings in OBS, type its password in Verse Pro settings and press *Add to the current OBS scene*.
 
@@ -26,7 +29,7 @@ Keys: left and right arrows change the verse, Esc clears the screen, / goes to s
 
 **ProPresenter 7**: Settings → Network → switch on, and copy the port to Verse Pro settings. Press *Create message*, choose its look in ProPresenter under Messages, and tick *Send verses to ProPresenter*.
 
-**Projector without other software**: open `http://localhost:4510/output?solid&layout=full` on the projector screen and press F11.
+**Projector without other software**: open `http://localhost:4510/output?solid&fill` on the projector screen and press F11.
 
 If Verse Pro runs on a different computer, tick *Let other computers on this network open the output page*, restart, and use this computer's network address instead of `localhost`.
 
@@ -38,5 +41,7 @@ Tamil IRV, English KJV and WEB, Malayalam 1910 and IRV, Telugu, Hindi and Kannad
 
 `.venv\Scripts\python -m pytest tests` runs the checks. `python -m tests.evaluate 1` plays the spoken test clips (computer-made voices) through the real listener; add `near` or `hall` for echo and noise.
 Another computer needs an NVIDIA card with about 3 GB free for good speed; without one a smaller, weaker model is used.
+
+The pictures and films in `web/bg` were made for this project with Z-Image and Wan 2.2. The other fonts are open fonts (SIL Open Font License) from Fontsource, loaded over jsDelivr. `tests/thumbs.mjs` draws the small pictures of the designs and checks that the text fits; `tests/design.mjs` clicks through the design part.
 
 Fonts in `web/fonts` are under the SIL Open Font License, see `LICENSE.txt` there. `tests/look.mjs` takes pictures of the web version.
