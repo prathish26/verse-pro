@@ -1,0 +1,34 @@
+# Verse Pro
+
+Listens to the preacher and puts the Bible verse on the screen. It runs fully on this computer; no sound leaves it.
+
+## Set up on a new computer
+Windows with an NVIDIA card. Install [uv](https://docs.astral.sh/uv/), download this project, and double-click `setup.cmd` once (it downloads about 6 GB). The program runs on that computer; GitHub only stores it.
+
+## Start
+1. Double-click `start.cmd`. Keep the black window open. The control screen opens at http://localhost:4510
+2. Settings → choose the microphone or mixer, and only the languages used in the service.
+3. Press **Start listening**.
+
+Use a direct feed from the sound mixer, or a microphone close to the preacher. A microphone far away in a hall with echo gives poor results in Tamil.
+
+**Show automatically** puts a clearly heard verse on the screen at once. **Ask me first** waits for your yes. Unclear verses always wait for your yes.
+Keys: left and right arrows change the verse, Esc clears the screen, / goes to search.
+
+## Connect
+**OBS**: add a *Browser* source with `http://localhost:4510/output`, 1920 x 1080. Or switch on Tools → WebSocket Server Settings in OBS, type its password in Verse Pro settings and press *Add to the current OBS scene*.
+
+**vMix**: Add Input → Web Browser → `http://localhost:4510/output`, 1920 x 1080, and put it on an overlay. Or fill your own vMix title: switch on the web controller in vMix settings, then type the title's input name and field names in Verse Pro settings.
+
+**ProPresenter 7**: Settings → Network → switch on, and copy the port to Verse Pro settings. Press *Create message*, choose its look in ProPresenter under Messages, and tick *Send verses to ProPresenter*.
+
+**Projector without other software**: open `http://localhost:4510/output?solid&layout=full` on the projector screen and press F11.
+
+If Verse Pro runs on a different computer, tick *Let other computers on this network open the output page*, restart, and use this computer's network address instead of `localhost`.
+
+## Bible texts
+Tamil IRV, English KJV and WEB, Malayalam 1910 and IRV, Telugu, Hindi and Kannada IRV. The IRV and Malayalam 1910 texts are CC BY-SA 4.0: keep *Show the Bible version name* on when you use them. The Tamil O.V. text is not part of this project, because its source states no licence. If you have the right to use it, `tools/build_bible.py` shows the file it reads.
+
+## For developers
+`.venv\Scripts\python -m pytest tests` runs the checks. `python -m tests.evaluate 1` plays the spoken test clips (computer-made voices) through the real listener; add `near` or `hall` for echo and noise.
+Another computer needs an NVIDIA card with about 3 GB free for good speed; without one a smaller, weaker model is used.

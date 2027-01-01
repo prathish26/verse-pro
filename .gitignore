@@ -1,0 +1,6 @@
+.venv/
+data/
+shots/
+tests/audio/
+__pycache__/
+.pytest_cache/
