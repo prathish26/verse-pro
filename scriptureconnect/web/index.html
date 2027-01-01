@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Scripture Connect</title><link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237468f2'/%3E%3Cpath d='M7 9c4-1 7 0 9 2 2-2 5-3 9-2v13c-4-1-7 0-9 2-2-2-5-3-9-2z' fill='%23fff'/%3E%3C/svg%3E"></head><body>
+<header><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#7468f2"/><path d="M7 9c4-1 7 0 9 2 2-2 5-3 9-2v13c-4-1-7 0-9 2-2-2-5-3-9-2z" fill="#fff"/><path d="M16 11v13" stroke="#7468f2" stroke-width="1.6"/></svg>
+  <div class="name"><h1>AI Scripture Connect <small>V2.0</small></h1><p>Intelligent Voice-Controlled VerseView Integration</p></div>
+  <div class="lamps"><button class="lamp" id="l-link" aria-expanded="false" aria-controls="connection"><i></i><span><b>VerseView</b><em></em></span></button><div class="lamp" id="l-mic"><i></i><span><b>Microphone</b><em></em></span></div><div class="lamp" id="l-ai"><i></i><span><b>Recognition</b><em></em></span></div></div>
+  <button id="b-set" class="quiet">Settings</button></header>
+<section id="connection" hidden><form id="f-link">
+  <fieldset class="seg" id="where"><legend class="sr">Where VerseView runs</legend><label><input type="radio" name="where" value="same">This computer</label><label><input type="radio" name="where" value="lan">Local network</label></fieldset>
+  <label class="grow">Remote Control address, copied from VerseView<input id="url" placeholder="http://192.168.1.105:50000/" autocomplete="off" spellcheck="false"></label>
+  <label>IP address<input id="host" size="15" autocomplete="off" spellcheck="false"></label><label>Port<input id="port" size="6" inputmode="numeric" autocomplete="off"></label><label>PIN, if asked<input id="pin" size="5" type="password" autocomplete="off"></label>
+  <div class="row"><button type="button" id="b-find">Find it here</button><button type="button" id="b-test">Test connection</button><button class="main" id="b-link">Connect</button></div></form>
+  <div class="under"><label class="tick"><input type="checkbox" id="reconnect">Reconnect by itself</label><p id="linkinfo" role="status"></p>
+  <span id="trial" hidden><button id="b-trial">Show John 3:16</button><button id="b-trust" hidden>The wall shows John 3:16</button></span><button id="b-report" class="quiet">Save a report</button></div></section>
+<section id="bar"><fieldset class="seg big" id="mode"><legend class="sr">Presentation mode</legend><label><input type="radio" name="mode" value="auto">Automatic</label><label><input type="radio" name="mode" value="confirm">Manual confirmation</label><label><input type="radio" name="mode" value="preview">Testing, nothing is sent</label></fieldset>
+  <p id="modeinfo" role="status"></p><div class="row end"><button id="b-pause">Pause automation</button><button id="b-hide">Hide verse</button><button id="b-stop" class="stop">Emergency stop</button></div></section>
+<main>
+  <section id="voice"><div class="row"><button id="b-listen" class="main huge">Start listening</button><button id="b-rest" hidden>Pause</button></div><p id="micinfo" role="status"></p>
+    <canvas id="wave" width="640" height="120" aria-hidden="true"></canvas><div class="level" role="meter" aria-label="Sound level" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div class="two"><label>Language<select id="lang"><option value="auto">Tamil and English</option><option value="ta">Tamil</option><option value="en">English</option></select></label><label>Microphone or mixer<select id="mic"></select></label></div>
+    <div class="headline"><h2>Live words</h2><span id="clock"></span></div><div id="words" aria-live="off"><p class="empty">The preacher's words appear here.</p></div><p id="sure"></p></section>
+  <section id="centre"><div id="card" data-state="none"><div class="headline"><h2>Detected reference</h2><span id="c-time"></span></div><p id="c-ref">Nothing yet</p><p id="c-said"></p><ol id="steps"><li data-s="detected">Detected</li><li data-s="valid">Valid</li><li data-s="sent">Sent</li><li data-s="ack">Acknowledged</li><li data-s="confirmed">On the wall</li></ol><p id="c-note" role="status"></p>
+      <div class="row"><button id="b-show" class="main">Project verse</button><button id="b-maybe" hidden></button><button id="b-ignore">Ignore</button><button id="b-retry">Retry</button><button id="b-copy">Copy reference</button></div></div>
+    <form id="f-type"><label class="grow">Type a reference<input id="typed" placeholder="John 3:16 or யோவான் 3:16" autocomplete="off" spellcheck="false"></label><button>Project</button><p id="typeinfo" role="status"></p></form>
+    <div id="wall"><div class="headline"><h2>VerseView shows now</h2><span id="w-time"></span></div><p id="w-ref"></p><p id="w-text"></p><dl><div><dt>Last sent</dt><dd id="w-sent">–</dd></div><div><dt>VerseView answers in</dt><dd id="w-lat">–</dd></div><div><dt>Words to wall, middle / slowest</dt><dd id="w-speed">–</dd></div></dl></div></section>
+  <section id="past"><div class="headline"><h2>History</h2><span class="row"><button id="b-export" class="quiet">Export</button><button id="b-clear" class="quiet">Clear</button></span></div><input id="search" type="search" placeholder="Search" aria-label="Search the history"><div class="seg" id="filter" role="group" aria-label="Show"><button aria-pressed="true" data-f="ref">References</button><button aria-pressed="false" data-f="all">Everything</button><button aria-pressed="false" data-f="bad">Problems</button></div><ul id="list"></ul></section>
+</main><div id="toast" role="alert"></div>
+<dialog id="settings"><form method="dialog"><h2>Settings</h2>
+  <label>Turn speech into words with<select data-k="speech"><option value="browser">Chrome (needs internet, the sound goes to Google)</option><option value="pc">This computer (needs an NVIDIA card)</option></select></label>
+  <label>How clearly a reference must be spoken to go on the wall by itself<output></output><input type="range" data-k="match" min="0.5" max="1" step="0.05"></label>
+  <label>Least certainty of the recognised words, when Chrome tells it<output></output><input type="range" data-k="sure" min="0" max="0.95" step="0.05"></label>
+  <label>Wait for this pause in speaking, in seconds<input type="number" data-k="settle" min="0.3" max="3" step="0.1"></label>
+  <label>Do not show the same verse again within, in seconds<input type="number" data-k="repeat" min="0" max="600"></label>
+  <label>Keep a verse at least, in seconds, when two are named together<input type="number" data-k="hold" min="0" max="30" step="0.5"></label>
+  <label>After you change the verse in VerseView yourself, automation waits, in seconds (0 = until you continue it)<input type="number" data-k="takeover" min="0" max="600"></label>
+  <label>“Next verse” belongs to a reference named in the last, in minutes<input type="number" data-k="context" min="1" max="60"></label>
+  <label>Wait for VerseView's answer, in seconds<input type="number" data-k="timeout" min="1" max="20" step="0.5"></label><button class="main">Done</button></form></dialog>
+<script type="module" src="app.js"></script></body></html>
