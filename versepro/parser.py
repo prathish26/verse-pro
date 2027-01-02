@@ -43,7 +43,7 @@ class Tok:
 @dataclass
 class Ref:
     book: int; chapter: int; verse: int = 0; end_verse: int = 0
-    confidence: float = 0.0; start: int = 0; end: int = 0; text: str = ""; kind: str = "ref"; follow: str = ""  # follow: no book was named; "c" chapter and verse, "v" verse only
+    confidence: float = 0.0; start: int = 0; end: int = 0; text: str = ""; kind: str = "ref"; also: tuple = (); follow: str = ""  # follow: no book was named; "c" chapter and verse, "v" verse only
     @property
     def id(self): return (self.kind, self.book, self.chapter, self.verse, self.end_verse)
 
@@ -93,7 +93,7 @@ def book_at(t, i):
         if len(ws) < n or any(w.text.isdigit() or not w.text[0].isalnum() for w in ws): continue
         j = key("".join(w.text for w in ws))
         if len(j) < 6 or any(j in d for d in NUMS.values()) or (n == 2 and (ws[0].key in FILL or ws[1].key in FILL | CHAP | VERS or number_at(t, i + 1))): continue
-        m = process.extractOne(j, ALIAS_LONG, scorer=fuzz.ratio, score_cutoff=84)
+        m = process.extractOne(j, ALIAS_LONG, scorer=fuzz.ratio, score_cutoff=84 if len(j) > 7 else 90)
         if m and abs(len(m[0]) - len(j)) <= 2: return ALIAS[m[0]], i + n, m[1] / 100
     return None
 
@@ -110,6 +110,9 @@ class Parser:
         while i < len(t):
             r = self._ref(t, i) 
             if not r and ctx and (r := self._follow(t, i, ctx)): r[0].follow = "c" if r[0].confidence < .88 else "v"
+            if r and r[0].kind == "lost":  # a book and a verse, but no chapter: only good when that book is already on the screen
+                r = (Ref(ctx[0], ctx[1], r[0].verse, 0, .88, r[0].start, r[0].end, follow="v"), r[1]) if ctx and ctx[0] == r[0].book and self.ok(*ctx[:2], r[0].verse) else r
+                if r[0].kind == "lost": i = r[1]; continue
             if r:
                 ref, i = r; ref.text = text[ref.start:ref.end]; out.append(ref)
                 if ref.kind == "ref": ctx = (ref.book, ref.chapter, ref.verse or 1)
@@ -154,7 +157,7 @@ class Parser:
             if one and 1 <= c <= self.vc[(book, 1)]: return Ref(book, 1, c, 0, conf * .95, t[i].start, t[k2 - 1].end), k2
             if not cand: return None
             c, v = cand[0]; conf *= .85 if len(cand) == 1 else .6
-            return Ref(book, c, v, 0, conf, t[i].start, t[k2 - 1].end), k2
+            return Ref(book, c, v, 0, conf, t[i].start, t[k2 - 1].end, also=tuple(cand[1:])), k2  # 221 can be 2:21 or 22:1
         end = k2; saw_chap = chap_word
         m = k2
         while m < len(t) and m < k2 + 3 and (t[m].key in FILL or t[m].key in CHAP or t[m].text in ":-"):
@@ -162,6 +165,8 @@ class Parser:
             if t[m - 1].key in CHAP: end = m
         if m < len(t) and t[m].key in VERS and not number_at(t, m + 1) and not saw_chap and one:
             return Ref(book, 1, c, 0, conf, t[i].start, t[m].end), m + 1
+        if m < len(t) and t[m].key in VERS and chap_word and not one and t[m].text[0] > "z" and not number_at(t, self._skip(t, m + 1, 2)): return None  # "யோவான் … அதிகாரம் 16 ஆம் வசனம்": the number of the chapter was not heard
+        if m < len(t) and t[m].key in VERS and not saw_chap and not number_at(t, self._skip(t, m + 1, 2)): return Ref(book, 0, c, kind="lost", start=t[i].start, end=t[m].end), m + 1
         vk, vs, vword = self._walk(t, m, VERS)
         n = number_at(t, vk)
         # An English/other number right after with words between is not trusted unless "verse" was said
@@ -171,7 +176,8 @@ class Parser:
             if e: ev, end = e
             while end < len(t) and (t[end].key in VERS or (t[end].key in FILL and end + 1 < len(t) and t[end + 1].key in VERS)): end += 1
         if not v and not saw_chap and stem in AMBIG: conf *= .75
-        return Ref(book, c, v, ev, round(min(conf, 1), 3), t[i].start, t[end - 1].end), end
+        split = tuple((int(digits[:x]), int(digits[x:])) for x in range(1, len(digits)) if digits[x] != "0" and self.ok(book, int(digits[:x]), int(digits[x:]))) if digits.isdigit() and not v and not saw_chap else ()
+        return Ref(book, c, v, ev, round(min(conf, 1), 3), t[i].start, t[end - 1].end, also=split), end  # "Genesis 21" can be "Genesis two, one"
     def _starts_book(self, t, k):  # "psalm 23 1 john 4"
         n = number_at(t, k)
         if not (n and n[0] <= 3): return False

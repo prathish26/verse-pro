@@ -18,7 +18,7 @@ def page(src, *rep):
     t = (R / "web" / src).read_text(encoding="utf-8")
     for a, b in rep: assert t.count(a) == 1, (src, a, t.count(a)); t = t.replace(a, b)
     return t
-(S / "index.html").write_text(page("operator.html", ('src="/output"', 'src="output.html"'), ("location.origin+'/output'", "new URL('output.html',location.href).href"), ("<script>\nconst $=", '<script src="ai.js"></script><script src="page.js"></script><script src="ears.js"></script><script src="screens.js"></script>\n<script>\nconst $=')), encoding="utf-8", newline="\n")
+(S / "index.html").write_text(page("operator.html", ("<header><h1>", (R / "online/login.html").read_text(encoding="utf-8") + "<header><h1>"), ('<button id="done" class="main">Done</button>', '<button onclick="signOut()">Sign out</button><button id="done" class="main">Done</button>'), ('src="/output"', 'src="output.html"'), ("location.origin+'/output'", "new URL('output.html',location.href).href"), ("<script>\nconst $=", '<script src="ai.js"></script><script src="page.js"></script><script src="ears.js"></script><script src="screens.js"></script>\n<script>\nconst $=')), encoding="utf-8", newline="\n")
 (S / "output.html").write_text(page("output.html", ("<script>\nconst q=", '<script src="screen.js"></script>\n<script>\nconst q=')), encoding="utf-8", newline="\n")
 for n in ("page.js", "ears.js", "ear.js", "ai.js", "screens.js", "screen.js", "worker.js"): shutil.copy(R / "online" / n, S / n)
 shutil.copy(R / "web/looks.js", S / "looks.js")

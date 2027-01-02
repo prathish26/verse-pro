@@ -70,7 +70,9 @@ class App:
         ref = [r.book, r.chapter, r.verse or 1, r.end_verse]
         if self.now == ref and self.visible: return
         if self.s["auto"] and r.confidence >= self.s["threshold"]: self.show(ref, "heard", r.confidence, r.text)
-        else: self.enqueue(ref, r.confidence, r.text, "heard")
+        else:
+            for c, v in r.also if r.verse else r.also[:1]: self.enqueue([r.book, c, v, 0], r.confidence, r.text, "heard")
+            self.enqueue(ref, r.confidence, r.text, "heard")
     def enqueue(self, ref, conf, said, kind):
         if any(i["ref"] == ref for i in self.queue): return
         self.n += 1

@@ -1,7 +1,6 @@
 import math, sqlite3, re
 from collections import defaultdict
 from pathlib import Path
-import numpy as np
 from .books import NAMES, CODES
 from .phonetic import key
 DB = Path(__file__).parents[1] / "data/bible.sqlite"
@@ -47,6 +46,7 @@ class QuoteFinder:
         for _ in self.build(bible, versions): pass
     def build(self, bible, versions):
         """Yields now and then, so a page can do other work in between."""
+        import numpy as np  # only here, so that the page opens without waiting for it
         self.index = {}
         for ver in versions:
             refs, post, size = [], defaultdict(list), []
@@ -57,6 +57,7 @@ class QuoteFinder:
             n = len(refs); self.index[ver] = (refs, {s: (np.array(p, np.int32), math.log(n / len(p))) for s, p in post.items() if len(p) < n / 12}, np.array(size, np.float32))
             yield
     def find(self, text, ver, need=4):
+        import numpy as np
         refs, post, size = self.index[ver]
         words = list(dict.fromkeys(stems(text)[-30:]))
         score = np.zeros(len(refs), np.float32); hits = np.zeros(len(refs), np.int16); total = 0
