@@ -11,6 +11,9 @@ class Listener:
 for n, d in {"sqlite3": {}, "aiohttp": {"web": None, "WSMsgType": None}, "versepro.connect": dict.fromkeys(("OBS", "VMix", "ProPresenter")), "versepro.listen": {"Listener": Listener, "devices": list}}.items():
     m = types.ModuleType(n); m.__dict__.update(d); sys.modules[n] = m
 from versepro import bible as B, server as S
+from versepro.books import NAMES
+from versepro.parser import tidy
+from flow import Flow
 class Bible(B.Bible):
     def __init__(self, info):
         self.versions = info["versions"]; self.by_id = {v["id"]: v for v in self.versions}; self.v = defaultdict(dict)
@@ -51,12 +54,12 @@ class App(S.App):
             await asyncio.sleep(0)
             if self.want is not want: return
         self.quote = q
-app = bible = None
+app = bible = flow = None
 def start(info, saved):
-    global app, bible
+    global app, bible, flow
     bible = Bible(json.loads(info)); S.Bible = lambda: bible
     with open("/settings.json", "w", encoding="utf-8") as f: f.write(saved or "{}")
-    app = App("/settings.json"); app.loop = asyncio.get_event_loop(); app.s["langs"] = app.s["langs"][:1]
+    app = App("/settings.json"); app.loop = asyncio.get_event_loop(); app.s["langs"] = app.s["langs"][:1]; flow = Flow(app)
     return json.dumps([v for v in (app.s["primary"], app.s["secondary"]) if v])
 def load(ver, data): bible.load(ver, gzip.decompress(bytes(data)).decode("utf-8").split("\n"))
 def own(text, name): bible.own(text, name)
@@ -71,10 +74,34 @@ async def command(text):
     except Exception as e: await reply({"error": f"{type(e).__name__}: {e}"})
 FIX = [(r"\b(?:versus|verses|worse)\b(?= \d)", "verse"), (r"(?<=\d) (?:was|were|worst|first)(?= \d)", " verse"), (r"\bsome(?= \d+ (?:verse|chapter|and verse))|(?<=\bto )some(?= \d)|\b(?:sam|salm|sum|palm)(?= \d)", "psalm"), (r"\b(first|second|1st|2nd|1|2) (?:koreans|corinthian|carinthians|korean)\b", r"\1 corinthians"), (r"\b(first|second|1st|2nd|1|2) (?:theologians|thessalonian)\b", r"\1 thessalonians")]
 SAID = {"sex": "6", "six": "6", "to": "2", "too": "2", "two": "2", "for": "4", "four": "4", "ate": "8", "eight": "8", "tree": "3", "free": "3", "won": "1", "one": "1", "tan": "10", "ten": "10"}
+BLOCKS = {"ta": "\u0b80-\u0bff", "ml": "\u0d00-\u0d7f", "te": "\u0c00-\u0c7f", "hi": "\u0900-\u097f", "kn": "\u0c80-\u0cff"}
 def heard(text, lang, final):
+    if lang == "auto": lang = next((k for k, x in BLOCKS.items() if re.search(f"[{x}]", text)), "en")
+    app.heard(mend(text, lang), lang, final)
+def lane(sid, text, lang, final, others="", clean=True): flow.hear(sid, mend(text, lang), lang, final, [mend(x, lang) for x in others.split("\n") if x], clean)
+def tick(): flow.tick()
+def places(text):
+    """Places named by the AI search. Only the ones that exist are kept, and the words come from the Bible text here, never from the AI."""
+    out = []
+    for p in json.loads(text):
+        try: ref = [NAMES["en"].index(p["book"]), int(p["chapter"]), int(p["verse"]), int(p.get("end") or 0)]
+        except (KeyError, ValueError, TypeError): continue
+        if not 1 <= ref[2] <= app.bible.counts.get(tuple(ref[:2]), 0) or any(x[:3] == ref[:3] for x in out): continue
+        ref[3] = min(ref[3], app.bible.counts[tuple(ref[:2])], ref[2] + 7) if ref[3] > ref[2] else 0; out.append(ref)
+    post(json.dumps({"ai": [{"ref": x, "label": app.bible.label(app.lang, *x), "text": app.bible.passage(app.s["primary"], *x)["text"][:200]} for x in out[:8]]}, ensure_ascii=False), False)
+EAR = [(r"யோவில்|யோவேள்|யோபேல்|ஜோவேல்", "யோவேல்"), (r"எதிரேயர்|எதிரெயர்|எபிரேயர்|எபிரேயா்|எதிரே(?= (?:\d|\S+ அதிகார))", "எபிரெயர்"), (r"குறைந்தியர்|கொறிந்தியர்|குரிந்தியர்", "கொரிந்தியர்"),
+       (r"ஜான்\s?(?:சேப்டர்|சாப்டர்|சேப்)(?!\S)", "யோவான் அதிகாரம்"), (r"ஜான்(?= (?:\d|சேப்டர்|அதிகார))", "யோவான்"), (r"சேப்டர்|சாப்டர்", "அதிகாரம்"), (r"வெர்ஸ்|வேர்ஸ்|வெர்சஸ்|(?<=[\dீ] )வேர்(?= \d)", "வசனம்")]  # how Chrome writes some names that it misheard
+TWIN = dict(zip("ஒன் டூ த்ரீ திரீ ஃபோர் போர் ஃபைவ் சிக்ஸ் செவன் எய்ட் நைன் டென்".split(), "1 2 3 3 4 4 5 6 7 8 9 10".split()))
+def mend(text, lang):
+    if lang == "ta":
+        for a, b in EAR: text = re.sub(a, b, text)
+        text = re.sub(r"முதலாவது(?! (?:வசன|அதிகார))", "முதன்மையாக", text)  # "firstly", not verse 1
+        text = re.sub(r"(அதிகாரம்|வசனம்) (" + "|".join(TWIN) + r")(?!\S)", lambda m: m[1] + " " + TWIN[m[2]], text)
     if lang == "ta": text = re.sub(r"(?:சப்போர்ட்|சப்போட்|சாப்ட்)(?= \d)", "அதிகாரம்", text); text = re.sub(r"(?<=\d) (?:ஸ்|வெர்|வர்|வேஸ்|வர்சஸ்)(?= \d)", " வசனம்", text)
     if lang == "en":  # common mishearings of the browser, only where a number follows or comes before
         text = re.sub(r"\b(verse|chapter) (" + "|".join(SAID) + r")\b", lambda m: m[1] + " " + SAID[m[2].lower()], text, flags=re.I)
         for a, b in FIX: text = re.sub(a, b, text, flags=re.I)
-    app.heard(text, lang, final)
-def status(text, ok, on): app.listener.run = on; app.set_status(text, ok)
+    return tidy(text)
+def status(text, ok, on):
+    if not on: flow.lanes.clear()
+    app.listener.run = on; app.set_status(text, ok)

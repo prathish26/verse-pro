@@ -43,7 +43,7 @@ class Tok:
 @dataclass
 class Ref:
     book: int; chapter: int; verse: int = 0; end_verse: int = 0
-    confidence: float = 0.0; start: int = 0; end: int = 0; text: str = ""; kind: str = "ref"
+    confidence: float = 0.0; start: int = 0; end: int = 0; text: str = ""; kind: str = "ref"; follow: str = ""  # follow: no book was named; "c" chapter and verse, "v" verse only
     @property
     def id(self): return (self.kind, self.book, self.chapter, self.verse, self.end_verse)
 
@@ -109,7 +109,7 @@ class Parser:
         text = tidy(text); t = tokenize(text); out = []; i = 0; ctx = context
         while i < len(t):
             r = self._ref(t, i) 
-            if not r and ctx: r = self._follow(t, i, ctx)
+            if not r and ctx and (r := self._follow(t, i, ctx)): r[0].follow = "c" if r[0].confidence < .88 else "v"
             if r:
                 ref, i = r; ref.text = text[ref.start:ref.end]; out.append(ref)
                 if ref.kind == "ref": ctx = (ref.book, ref.chapter, ref.verse or 1)

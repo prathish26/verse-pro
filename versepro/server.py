@@ -11,11 +11,11 @@ from .listen import Listener, devices
 from .parser import Parser, tidy
 ROOT = Path(__file__).parents[1]; PORT = int(os.environ.get("VERSEPRO_PORT", 4510))
 DEFAULTS = {"primary": "taov", "secondary": "eng-kjv2006", "langs": ["ta", "en"], "auto": True, "threshold": 0.8, "quotes": True, "device": None, "channel": 0,
-  "style": "navy", "layout": "lower", "scale": 1.0, "credit": True, "tone": "", "bg": "", "dim": 0.3, "stay": False, "fonts": {"ta": "", "te": "", "ml": "", "en": "", "hi": "", "kn": ""}, "network": False,
+  "style": "navy", "layout": "lower", "scale": 1.0, "names": False, "tone": "", "bg": "", "dim": 0.3, "stay": False, "fonts": {"ta": "", "te": "", "ml": "", "en": "", "hi": "", "kn": ""}, "network": False,
   "obs": {"on": False, "host": "127.0.0.1", "port": 4455, "password": ""},
   "vmix": {"on": False, "host": "127.0.0.1", "port": 8088, "input": "", "ref_field": "Headline.Text", "text_field": "Description.Text", "text2_field": "", "overlay": ""},
   "propresenter": {"on": False, "host": "127.0.0.1", "port": 50001, "message": "Verse Pro", "stage": False}}
-LOOK = ("style", "layout", "scale", "credit", "tone", "bg", "dim", "stay", "fonts")
+LOOK = ("style", "layout", "scale", "names", "tone", "bg", "dim", "stay", "fonts")
 CONNECT = {"obs": OBS, "vmix": VMix, "propresenter": ProPresenter}
 class App:
     def __init__(self, settings_file=None):
@@ -47,13 +47,13 @@ class App:
             if r.kind != "ref":
                 if final: self.found(r, text)
                 continue
-            old = self.utter.get((r.book, r.chapter))
-            if old == (r.verse, r.end_verse) or (old and old[0] and not r.verse): continue
+            old = self.utter.setdefault((r.book, r.chapter), set())  # shown already from these same words
+            if (r.verse, r.end_verse) in old or (not r.verse and old): continue
             after = len((tail + text)[r.end:].strip(" .,"))
             # wait for the end of the sentence when more may follow: a chapter without a verse, or "twenty…" that may become "twenty eight"
             growing = not r.verse or (after == 0 and not r.text[-1:].isdigit() and max(r.verse, r.end_verse) % 10 == 0)
             settled = final or after > (25 if r.verse else 45) or (r.id in self.prev_ids and not growing)
-            if settled: self.utter[(r.book, r.chapter)] = (r.verse, r.end_verse); self.found(r, text)
+            if settled: old.add((r.verse, r.end_verse)); self.found(r, text)
         self.prev_ids = ids
         if final:
             self.tail = text[-45:].split(" ", 1)[-1] if len(text) > 45 else text
@@ -127,6 +127,7 @@ class App:
         elif do == "again" and self.now: self.visible = True; self.publish()
         elif do == "drop": self.queue = [q for q in self.queue if q["id"] != m["id"]]; self.send({"queue": self.queue})
         elif do == "find": await reply({"results": self.search(m["text"])})
+        elif do == "near": await reply({"near": self.near(int(m["b"]), int(m["c"]))})
         elif do == "say": self.heard(m["text"], m.get("lang", "ta"), True)
         elif do == "listen":
             if m["on"]: self.listener.langs = list(self.s["langs"]); self.listener.start(self.s["device"], self.s["channel"]); self.set_status("Starting…", True)
@@ -151,6 +152,10 @@ class App:
             except Exception as e:
                 self.link[k] = {"ok": False, "text": str(e) if isinstance(e, RuntimeError) else f"No answer from { {"obs": "OBS", "vmix": "vMix", "propresenter": "ProPresenter"}[k] } at {self.s[k]['host']}:{self.s[k]['port']}. Is it open, and is its network control switched on?"}
             self.send({"link": self.link})
+    def near(self, b, c):
+        """A chapter for the grid: how many chapters the book has, and how each verse begins."""
+        c = max(1, min(c, self.parser.chapters[b])); n = self.bible.counts[(b, c)]; vs = [self.bible.verse(self.s["primary"], b, c, v) for v in range(1, n + 1)]
+        return {"b": b, "c": c, "chapters": self.parser.chapters[b], "books": NAMES[self.lang], "text": [x[2][:90] if x else "" for x in vs]}
     def search(self, text):
         r = self.parser.parse(text, self.now and tuple(self.now[:3]))
         if r: refs = [[x.book, x.chapter, x.verse or 1, x.end_verse] for x in r if x.kind == "ref"]

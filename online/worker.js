@@ -15,7 +15,7 @@ async function start(saved,own){
 async function on(m){
   if(m.start)return start(m.start.saved,m.start.own).catch(e=>say({status:{text:String(e.message||e).trim().split('\n').pop().slice(0,160),ok:false}}));
   if(!ready)return wait.push(m);
-  if(m.heard)py.heard(...m.heard);else if(m.status)py.status(...m.status);
+  if(m.heard)py.heard(...m.heard);else if(m.lane)py.lane(...m.lane);else if(m.tick)py.tick();else if(m.places)py.places(m.places);else if(m.status)py.status(...m.status);
   else if(m.own){try{py.own(m.own.text,m.own.name);postMessage({owned:m.own});await py.command(JSON.stringify({do:'set',values:{primary:'own'}}));py.first()}catch(e){say({error:String(e.message).trim().split('\n').pop().replace(/^\w+Error: /,'')})}}
   else if(m.cmd){const c=JSON.parse(m.cmd);if(c.do==='set'&&(c.values.primary||c.values.secondary)){try{await need(c.values.primary);await need(c.values.secondary)}catch(e){return say({error:e.message})}py.status(py.app.listener.run?'Listening':'Ready',true,py.app.listener.run)}await py.command(m.cmd)}}
 let q=Promise.resolve();onmessage=e=>{q=q.then(()=>on(e.data)).catch(x=>say({error:String(x.message||x).slice(-160)}))};
