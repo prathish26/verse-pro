@@ -2,29 +2,38 @@
 const LIFE=8000,TURN=4000; // every listener starts fresh after 8 seconds; the next one begins 4 seconds earlier, so no word falls between them
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition,PICK=!MOBILE&&!!Speech&&+(navigator.userAgentData?.brands.find(b=>b.brand==='Google Chrome')?.version||0)>=135; // Chrome can listen to a chosen microphone
 let want=null,ctx=null,mic=null,src=null,ear=null,awake=null,round=0,solo=false;const state=(t,ok=true)=>W.postMessage({status:[t,ok,!!want]}),show=t=>sock.onmessage({data:JSON.stringify({heard:{live:t}})});
+// ---- says why nothing is recognised: no sound at all, or sound without words
+const why={t:0,still:0,words:0,loud:0,hint:'',
+  start(){this.still=this.words=Date.now();this.loud=0;this.hint='';clearInterval(this.t);this.t=setInterval(()=>this.look(),1000)},stop(){clearInterval(this.t);this.hint='';sock.onmessage({data:'{"level":0}'})},
+  sound(v,loud){const t=Date.now();if(v>.0015)this.still=t;if(loud)this.loud++;sock.onmessage({data:JSON.stringify({level:Math.min(1,Math.sqrt(v)*2.2)})})},
+  word(){this.words=Date.now();this.loud=0;this.say('')},say(t){if(t===this.hint)return;this.hint=t;if(want)state(t||'Listening',!t)},
+  look(){if(!want||fails)return;const t=Date.now(),name=mic?.getAudioTracks()[0]?.label||'the microphone',lang=LN[want];
+    if(mic&&t-this.still>6000)return this.say(`No sound comes from “${name}”. Choose another microphone in Settings, or switch this one on.`);
+    if(mic?this.loud>120&&t-this.words>20000:t-this.words>20000)return this.say(mic?`Sound comes in, but no ${lang} words are found. Is “Preacher speaks” right? Is the microphone near enough?`:`No ${lang} words yet. Check the microphone, and that “Preacher speaks” is right.`);
+    if(this.hint&&/^No sound/.test(this.hint)){this.words=t;this.say('')}}};
 const byGemini=()=>localStorage.verseears==='gemini',canHear=()=>byGemini()?!!AI.key:!!Speech;
-function hush(){want=null;round++;lanes.splice(0).forEach(l=>{l.gone=true;l.r.abort();l.unplug()});const r=rec;rec=null;r?.abort();gem.stop();if(ear){ear.port.onmessage=null;ear.disconnect()}src?.disconnect();ear=src=null;mic?.getTracks().forEach(t=>t.stop());mic=null;awake?.release?.().catch(()=>{});awake=null}
-async function listen(lang){hush();want=lang;const me=++round;navigator.wakeLock?.request('screen').then(l=>me===round?awake=l:l.release()).catch(()=>{});const g=byGemini();
+function hush(){want=null;why.stop();round++;lanes.splice(0).forEach(l=>{l.gone=true;l.r.abort();l.unplug()});const r=rec;rec=null;r?.abort();gem.stop();if(ear){ear.port.onmessage=null;ear.disconnect()}src?.disconnect();ear=src=null;mic?.getTracks().forEach(t=>t.stop());mic=null;awake?.release?.().catch(()=>{});awake=null}
+async function listen(lang){hush();want=lang;why.start();const me=++round;navigator.wakeLock?.request('screen').then(l=>me===round?awake=l:l.release()).catch(()=>{});const g=byGemini();
   if(!g&&!Speech){want=null;return state('This browser cannot listen with Chrome speech. Choose Gemini in Settings, or open this page in Chrome.',false)}
   if(g||PICK){try{await openMic(me)}catch(e){if(me!==round)return;want=null;return state(e.name==='NotAllowedError'?'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.':'No microphone was found.',false)}if(me!==round)return}
   if(g)return gem.start(me);if(PICK){solo=false;quiet=0;fails=0;lane()}else run()}
 async function openMic(me){const id=localStorage.versepromic,o={echoCancellation:false,noiseSuppression:false,autoGainControl:true};
   const st=await navigator.mediaDevices.getUserMedia({audio:{...o,...(id?{deviceId:{exact:id}}:{})}}).catch(e=>{if(id&&e.name!=='NotAllowedError')return navigator.mediaDevices.getUserMedia({audio:o});throw e});
   if(me!==round)return st.getTracks().forEach(t=>t.stop());mic=st;const c=ctx||=new AudioContext();await c.resume();if(!c.ear){await c.audioWorklet.addModule('ear.js');c.ear=1}if(me!==round)return st.getTracks().forEach(t=>t.stop());
-  src=c.createMediaStreamSource(st);ear=new AudioWorkletNode(c,'ear',{numberOfOutputs:0});src.connect(ear);ear.port.onmessage=e=>{const a=new Int16Array(e.data);let s=0;for(const x of a)s+=x*x;const v=Math.sqrt(s/a.length)/32768;byGemini()?gem.feed(a,v):beat(v)};
+  src=c.createMediaStreamSource(st);ear=new AudioWorkletNode(c,'ear',{numberOfOutputs:0});src.connect(ear);ear.port.onmessage=e=>{const a=new Int16Array(e.data);let s=0;for(const x of a)s+=x*x;const v=Math.sqrt(s/a.length)/32768;byGemini()?(why.sound(v,v>.01),gem.feed(a,v)):beat(v)};
   st.getAudioTracks()[0].onended=()=>{if(me===round){hush();state('The microphone was unplugged. Press Start listening again.',false)}}}
 // ---- two listeners in Chrome
 const lanes=[];let n=0,quiet=0,floor=.004,spoke=false,fails=0,hold=0;
 function lane(){const d=ctx.createMediaStreamDestination(),r=new Speech(),l={id:++n,clean:quiet>2,r,t0:Date.now(),text:'',unplug(){try{src?.disconnect(d)}catch{}}};src.connect(d);spoke=false;lanes.push(l);r.lang=LANG[want];r.continuous=r.interimResults=true;r.maxAlternatives=4;
   const lang=want,me=round,tell=(final,others=[])=>{if(l.text)W.postMessage({lane:[l.id,l.text,lang,final,others.join('\n'),l.clean]})},view=()=>{const o=lanes.find(x=>x.text&&!x.end);if(o)show(o.text)};
-  r.onstart=()=>{if(me===round&&!fails)state('Listening')};
-  r.onresult=e=>{if(l.gone||me!==round)return;if(fails){fails=0;state('Listening')}let t='',last;for(const x of e.results){t+=' '+x[0].transcript.trim();last=x}t=t.trim();l.alts=last.isFinal&&e.results.length===1?[...last].map(x=>x.transcript):[];if(t!==l.text){l.text=t;tell(false);view()}};
+  r.onstart=()=>{if(me===round&&!fails&&!why.hint)state('Listening')};
+  r.onresult=e=>{if(l.gone||me!==round)return;if(fails){fails=0;state('Listening')}let t='',last;for(const x of e.results){t+=' '+x[0].transcript.trim();last=x}t=t.trim();l.alts=last.isFinal&&e.results.length===1?[...last].map(x=>x.transcript):[];if(t!==l.text){why.word();l.text=t;tell(false);view()}};
   r.onerror=e=>{if(l.gone||me!==round)return;const stop={'not-allowed':'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.','service-not-allowed':'This browser does not allow speech to text here. Choose Gemini in Settings.','language-not-supported':'This browser does not know this language. Choose Gemini in Settings.'}[e.error];
     if(stop){hush();state(stop,false)}else if(e.error==='aborted'&&!l.end)solo=true;else if(e.error==='network'&&++fails>2){hold=Date.now()+3000;state('The speech service does not answer. Trying again… Check the internet.',false)}};
   r.onend=()=>{if(l.gone)return;l.gone=true;l.unplug();const i=lanes.indexOf(l);if(i>=0)lanes.splice(i,1);if(me!==round)return;tell(true,l.alts);view()};
   try{r.start(d.stream.getAudioTracks()[0])}catch{l.gone=true;l.unplug();lanes.pop();hold=Date.now()+1000}}
 const finish=l=>{if(!l.end){l.end=Date.now();l.r.stop()}};let ticks=0;
-function beat(v){floor=v<floor?floor*.7+v*.3:Math.min(floor*1.01+1e-6,.03);const loud=v>Math.max(.005,floor*2.5);quiet=loud?0:quiet+1;if(loud)spoke=true;if(++ticks%4===0)W.postMessage({tick:1});
+function beat(v){floor=v<floor?floor*.7+v*.3:Math.min(floor*1.01+1e-6,.03);const loud=v>Math.max(.005,floor*2.5);quiet=loud?0:quiet+1;why.sound(v,loud);if(loud)spoke=true;if(++ticks%4===0)W.postMessage({tick:1});
   const t=Date.now(),on=lanes.filter(l=>!l.end),last=on.at(-1),age=last?t-last.t0:1e9;if(t<hold)return;
   for(const l of on)if(t-l.t0>=LIFE&&(on.length>1||solo||!l.text))finish(l); // 8 seconds: stop it, its words are complete in the next one
   for(const l of lanes)if(l.end&&t-l.end>3000){l.gone=true;l.r.abort();l.unplug();lanes.splice(lanes.indexOf(l),1)}
@@ -34,8 +43,8 @@ let rec=null,quick=0;
 function run(){if(!want||rec)return;const r=rec=new Speech(),lang=want,t0=Date.now();r.lang=LANG[lang];r.interimResults=true;r.continuous=false;
   let sent='',got=false,done=0,from0=0,timer,cut; // done: words already passed on as a finished sentence
   const words=t=>t.trim().split(/\s+/).filter(Boolean),end=()=>{clearTimeout(timer);if(sent)W.postMessage({heard:[sent,lang,true]});sent=''},fresh=ms=>{clearTimeout(cut);cut=setTimeout(()=>{if(r===rec)r.stop()},ms)};
-  r.onstart=()=>{if(r===rec)state('Listening')};
-  r.onresult=e=>{if(r!==rec)return;fails=0;got=true;let part='';for(let i=from0;i<e.results.length;i++){const x=e.results[i],t=x[0].transcript;if(!t.trim())continue;
+  r.onstart=()=>{if(r===rec&&!why.hint)state('Listening')};
+  r.onresult=e=>{if(r!==rec)return;fails=0;got=true;why.word();let part='';for(let i=from0;i<e.results.length;i++){const x=e.results[i],t=x[0].transcript;if(!t.trim())continue;
       if(x.isFinal&&!(MOBILE&&x[0].confidence===0)){const w=words(t).slice(done).join(' ');clearTimeout(timer);if(w||sent)W.postMessage({heard:[w||sent,lang,true]});sent=part='';done=0;from0=i+1}else part+=t}const all=words(part);part=all.slice(done).join(' ');
     if(part&&part!==sent){W.postMessage({heard:[sent=part,lang,false]});clearTimeout(timer);timer=setTimeout(()=>{end();done=all.length},all.length-done>40?0:1600);const age=Date.now()-t0;if(age>LIFE-500)fresh(age>LIFE+3000?0:450)}};
   r.onerror=e=>{if(r!==rec)return;const stop={'not-allowed':'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.','service-not-allowed':'This browser does not allow speech to text here. Choose Gemini in Settings, or open this page in Chrome.','audio-capture':'No microphone was found.','language-not-supported':'This browser does not know this language. Try Chrome.'}[e.error];
@@ -53,5 +62,5 @@ const gem={parts:[],on:false,
   clean(t,sec){t=t.replace(/[\[(<*][^\])>*]{0,60}[\])>*]/g,' ').split(/\s+/).join(' ').trim();return/[\p{L}\p{N}]/u.test(t)&&t.length<=40+32*sec?t:''},
   trouble(e){if(e.rest)this.rest=Date.now()+e.rest;if(e.stop){hush();return state(e.message,false)}this.bad=e.message;state(e.message+' Trying again…',false)},
   feed(a,v){if(!this.on)return;const p=this.cut(a,v);if(!p||Date.now()<this.rest)return;if(this.row.length>=5)return this.trouble(Error('The internet is too slow for Gemini. Some words were skipped.'));
-    const me=round,lang=want,ask=AI.words(this.wav(p),LN[lang]).then(t=>this.clean(t,p.length/10),e=>e),before=this.row.at(-1),job=(async()=>{await before;const t=await ask;if(me!==round)return;this.row.shift();if(t instanceof Error)return this.trouble(t);if(this.bad){this.bad='';state('Listening')}if(t)W.postMessage({heard:[t,'auto',true]})})();this.row.push(job)}};
+    const me=round,lang=want,ask=AI.words(this.wav(p),LN[lang]).then(t=>this.clean(t,p.length/10),e=>e),before=this.row.at(-1),job=(async()=>{await before;const t=await ask;if(me!==round)return;this.row.shift();if(t instanceof Error)return this.trouble(t);if(this.bad){this.bad='';state('Listening')}if(t)why.word();if(t)W.postMessage({heard:[t,'auto',true]})})();this.row.push(job)}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want)navigator.wakeLock?.request('screen').then(l=>awake=l).catch(()=>{})});
