@@ -9,10 +9,10 @@ from .adapters.verseview import VerseView, find_here, parse_url
 from .refs import Finder, label, step
 
 DEFAULTS = {"mode": "confirm", "host": "127.0.0.1", "port": 0, "url": "", "where": "same", "pin": "", "timeout": 4.0, "reconnect": True, "trusted": "",
-  "speech": "browser", "lang": "auto", "device": None, "channel": 0,
+  "speech": "browser", "gemkey": "", "lang": "auto", "device": None, "channel": 0,
   "match": 0.75, "sure": 0.0, "settle": 0.7, "repeat": 30, "hold": 3.0, "stale": 12, "takeover": 20, "context": 10}
 LIMITS = {"timeout": (1, 20), "match": (.5, 1), "sure": (0, 1), "settle": (.3, 3), "repeat": (0, 600), "hold": (0, 30), "stale": (3, 120), "takeover": (0, 600), "context": (1, 60), "port": (0, 65535)}
-CHOICES = {"mode": ("auto", "confirm", "preview"), "where": ("same", "lan"), "speech": ("browser", "pc"), "lang": ("auto", "ta", "en")}
+CHOICES = {"mode": ("auto", "confirm", "preview"), "where": ("same", "lan"), "speech": ("browser", "pc", "gemini"), "lang": ("auto", "ta", "en")}
 # what Chrome often writes for these words, only beside a number (the same list as Verse Pro online)
 FIX = [(r"\b(?:versus|worse)\b(?= \d)", "verse"), (r"(?<=\d) (?:was|were|worst|first)(?= \d)", " verse"), (r"\bsome(?= \d+ (?:verse|chapter|and verse))|(?<=\bto )some(?= \d)|\b(?:sam|salm|sum|palm)(?= \d)", "psalm"),
   (r"\b(first|second|1st|2nd|1|2) (?:koreans|corinthian|carinthians|korean)\b", r"\1 corinthians"), (r"\b(first|second|1st|2nd|1|2) (?:theologians|thessalonian)\b", r"\1 thessalonians"),
@@ -45,11 +45,11 @@ class Engine:
     def save(self):
         if self.file: self.file.parent.mkdir(parents=True, exist_ok=True); self.file.write_text(json.dumps(self.s, ensure_ascii=False, indent=1), encoding="utf-8")
     def set(self, values):
-        new = {k: self._clean(k, v) for k, v in values.items() if k in DEFAULTS and not (k == "pin" and v == "••••")}
+        new = {k: self._clean(k, v) for k, v in values.items() if k in DEFAULTS and not (k in ("pin", "gemkey") and v == "••••")}
         if new.get("mode") and new["mode"] != self.s["mode"]:
             self.drop("The mode was changed"); self.note("mode", {"auto": "Automatic mode", "confirm": "Manual confirmation mode", "preview": "Testing mode, nothing is sent"}[new["mode"]])
         self.s.update(new); self.save(); self.tell({"settings": self.public()}); self.status()
-    def public(self): return {**self.s, "pin": "••••" if self.s["pin"] else ""}
+    def public(self): return {**self.s, **{k: "••••" if self.s[k] else "" for k in ("pin", "gemkey")}}   # never sent back to the page
     # ---- the log: one entry per reference or event
     def note(self, kind, text, ok=True, **more):
         self.n += 1; e = {"id": self.n, "at": time.time(), "kind": kind, "text": text, "ok": ok, **more}; self.log.append(e); self.tell({"entry": e}); return e

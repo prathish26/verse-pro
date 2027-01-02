@@ -2,7 +2,7 @@
 
 Listens for Bible references and tells VerseView to show them, through VerseView's own remote control. Version 1 (`versepro/`, Verse Pro) is unchanged and remains the fallback.
 
-    speech (Chrome, or Whisper on this PC) -> refs.py (find and check) -> engine.py (modes, order, safeguards) -> adapters/verseview.py -> VerseView -> LED wall
+    speech (Chrome, Gemini, or Whisper on this PC) -> refs.py (find and check) -> engine.py (modes, order, safeguards) -> adapters/verseview.py -> VerseView -> LED wall
 
 `server.py` is the local bridge. It is needed because VerseView sends no CORS header: a web page cannot read its answers, and an https page cannot reach a http address in the network. The bridge listens on 127.0.0.1:4550 only and refuses addresses outside the local network.
 
@@ -34,7 +34,10 @@ The remote shows one verse at a time, so a range starts at its first verse.
 Church computer: unpack `dist/AI-Scripture-Connect.zip`, double-click `Start AI Scripture Connect.cmd`. See `Operator guide.html`.
 Developer: the same file uses `.venv` (`setup.cmd`, or `pip install aiohttp rapidfuzz numpy` without local speech).
 `python tools/build_connect.py` makes the ZIP. `Check VerseView.cmd` writes a report about an unknown version.
-Settings and connection: `data/scripture-connect.json`, only on that computer. The PIN is stored there as plain text.
+Settings and connection: `data/scripture-connect.json`, only on that computer. The PIN and the Gemini key are stored there as plain text and are never sent back to the page.
+
+## Gemini
+`gemini.py` cuts the microphone sound into sentences and asks `gemini-3.5-flash-lite` (`generateContent`, the person's own key in the `x-goog-api-key` header) for the spoken words only. Answers are used in the order of speaking. Google's live transcription model `gemini-transcribe-live-1` is not used: Tamil is missing in its language list (January 2027) and a session ends after 10 minutes. **Not yet tried with a real key**: how well and how fast it hears is unknown.
 
 ## Tests
 With a **real** VerseView 8.4.0 (it shows many verses, so never during a service):
@@ -46,6 +49,7 @@ With a **simulated** VerseView (`tests2/mock_verseview.py`):
 - `node tests2/ui.mjs classic|ten`: the dashboard in Chrome (`PW` = path of playwright-core)
 - `node tests2/speech.mjs ta|en`: real speech recognition of Chrome with computer-made voices
 - `node tests2/mic.mjs`: microphone unplugged and back
+- `node tests2/gemini.mjs`: the Gemini way through the dashboard, with a simulated Google (`tests2/mock_gemini.py`)
 - `python -m tests2.soak 1` to `8`: a two-hour sermon at high speed
 
 ## Another presentation program

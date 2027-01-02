@@ -25,7 +25,9 @@
   <section id="past"><div class="headline"><h2>History</h2><span class="row"><button id="b-export" class="quiet">Export</button><button id="b-clear" class="quiet">Clear</button></span></div><input id="search" type="search" placeholder="Search" aria-label="Search the history"><div class="seg" id="filter" role="group" aria-label="Show"><button aria-pressed="true" data-f="ref">References</button><button aria-pressed="false" data-f="all">Everything</button><button aria-pressed="false" data-f="bad">Problems</button></div><ul id="list"></ul></section>
 </main><div id="toast" role="alert"></div>
 <dialog id="settings"><form method="dialog"><h2>Settings</h2>
-  <label>Turn speech into words with<select data-k="speech"><option value="browser">Chrome (needs internet, the sound goes to Google)</option><option value="pc">This computer (needs an NVIDIA card)</option></select></label>
+  <label>Turn speech into words with<select data-k="speech"><option value="browser">Chrome (needs internet, the sound goes to Google)</option><option value="gemini">Gemini (internet and your own key, sound goes to Google)</option><option value="pc">This computer (needs an NVIDIA card)</option></select></label>
+  <div id="gem" hidden><label>Gemini key, from aistudio.google.com/apikey<input type="password" data-k="gemkey" autocomplete="off" spellcheck="false"></label>
+    <div class="row"><button type="button" id="b-gem">Test the key</button><p id="geminfo" role="status">The key stays on this computer. Google may limit a free key and may use its sound to improve its products.</p></div></div>
   <label>How clearly a reference must be spoken to go on the wall by itself<output></output><input type="range" data-k="match" min="0.5" max="1" step="0.05"></label>
   <label>Least certainty of the recognised words, when Chrome tells it<output></output><input type="range" data-k="sure" min="0" max="0.95" step="0.05"></label>
   <label>Wait for this pause in speaking, in seconds<input type="number" data-k="settle" min="0.3" max="3" step="0.1"></label>

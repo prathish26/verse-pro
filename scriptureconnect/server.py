@@ -7,6 +7,7 @@ from . import VERSION
 from .adapters import NoAnswer, Refused
 from .adapters.verseview import find_here, parse_url
 from .engine import Engine
+from .gemini import Gemini, Trouble
 from .refs import label
 ROOT = Path(__file__).parents[1]; WEB = Path(__file__).parent / "web"; PORT = int(os.environ.get("CONNECT_PORT", 4550))
 
@@ -50,6 +51,7 @@ def make(engine):
         try: await w.send_str(t)
         except Exception: clients.discard(w)
     engine.tell = tell; ears = Ears(engine, tell)
+    gem = Gemini(lambda t, la, fin: engine.stopped or engine.heard(t, la, fin), lambda t, ok, hush=False: tell({"mic": {"text": t, "ok": ok, "on": not hush, "hush": hush}}), lambda t: engine.note("error", t, False))
     def check(req):
         o = req.headers.get("Origin")
         if req.remote not in ("127.0.0.1", "::1") or req.host.split(":")[0] not in ("localhost", "127.0.0.1") or (o and urlparse(o).netloc != req.host): raise web.HTTPForbidden(text="The dashboard only opens on the computer where it runs.")
@@ -67,6 +69,7 @@ def make(engine):
             e.set(m["values"])
             if ears.on and {"lang", "device", "channel"} & m["values"].keys(): ears.start()
             if e.s["speech"] != "pc" and ears.on: ears.stop()
+            if e.s["speech"] != "gemini" or "gemkey" in m["values"]: gem.hush()
         elif k == "url": h, p = parse_url(m["url"]); e.set({"host": h, "url": m["url"].strip(), "where": "same" if h in ("127.0.0.1", "localhost", "::1") else "lan", **({"port": p} if p else {})}); await say({"parsed": {"host": h, "port": p}})
         elif k == "test": await say({"test": await e.test()})
         elif k == "connect": await e.connect()
@@ -87,7 +90,14 @@ def make(engine):
         elif k == "hide": await e.hide()
         elif k == "pause": e.pause()
         elif k == "go": e.go_on()
-        elif k == "stop": ears.stop(); e.stop(); tell({"mic": {"text": "Stopped", "ok": True, "on": False, "hush": True}})
+        elif k == "gemini":
+            if m["on"]: await gem.start(e.s["gemkey"], e.s["lang"])
+            else: gem.hush()
+        elif k == "gemtest":
+            try: t = {"ok": True, "text": f"The key works. Model: {await Gemini(None, None, None).once(e.s['gemkey'])}"}
+            except Trouble as x: t = {"ok": False, "text": str(x)}
+            await say({"gemtest": t})
+        elif k == "stop": ears.stop(); gem.hush(); e.stop(); tell({"mic": {"text": "Stopped", "ok": True, "on": False, "hush": True}})
         elif k == "listen":
             if m["on"]:
                 if not ears.there(): raise Refused("Listening on this computer is not installed here. Choose “Chrome” instead.")
@@ -104,15 +114,16 @@ def make(engine):
             except Exception as x: await say({"error": f"{type(x).__name__}: {x}"})
         try:
             async for m in w:
+                if m.type == WSMsgType.BINARY: gem.feed(m.data); continue
                 if m.type != WSMsgType.TEXT: continue
                 d = json.loads(m.data)
-                if d.get("do") in ("test", "connect", "find", "report", "trial", "hide"): t = asyncio.create_task(one(d)); jobs.add(t); t.add_done_callback(jobs.discard)   # these wait for the network
+                if d.get("do") in ("test", "connect", "find", "report", "trial", "hide", "gemtest") or d.get("do") == "gemini" and d.get("on"): t = asyncio.create_task(one(d)); jobs.add(t); t.add_done_callback(jobs.discard)   # these wait for the network
                 else: await one(d)
         finally: clients.discard(w)
         return w
     async def page(req):
         check(req); n = req.match_info.get("name") or "index.html"; f = WEB / n
-        if n not in ("index.html", "app.js", "speech.js", "tap.js", "style.css") or not f.is_file(): raise web.HTTPNotFound()
+        if n not in ("index.html", "app.js", "speech.js", "tap.js", "pcm.js", "style.css") or not f.is_file(): raise web.HTTPNotFound()
         return web.FileResponse(f, headers={"Cache-Control": "no-cache"})
     async def up(app):
         loop = asyncio.get_running_loop(); usual = lambda l, c: None if isinstance(c.get("exception"), ConnectionError) else l.default_exception_handler(c); loop.set_exception_handler(usual)   # a closed browser window is not an error
@@ -120,7 +131,7 @@ def make(engine):
         async def tick():
             while True: await asyncio.sleep(1); clients and engine.status()
         app["tick"] = asyncio.create_task(tick())
-    async def down(app): app["tick"].cancel(); ears.stop(); await engine.disconnect(False)
+    async def down(app): app["tick"].cancel(); ears.stop(); await gem.close(); await engine.disconnect(False)
     a = web.Application(); a.add_routes([web.get("/ws", ws), web.static("/fonts", ROOT / "web/fonts"), web.get("/", page), web.get("/{name}", page)]); a.on_startup.append(up); a.on_cleanup.append(down); return a
 
 def open_window():
