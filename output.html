@@ -39,7 +39,7 @@ body{--p:40 14 30;--q:110 28 66;--a:243 207 124}
 <script>
 const q=new URLSearchParams(location.search),B=document.body,box=document.getElementById('box'),P=document.getElementById('parts'),C=document.getElementById('credit');
 if(q.has('solid'))B.classList.add('solid');
-let look={style:'navy',layout:'lower',scale:1,credit:true,fonts:{}},slide=null,seen='',bgNow='';const G=document.getElementById('bg');
+let look={style:'navy',layout:'lower',scale:1,names:false,fonts:{}},slide=null,seen='',bgNow='';const G=document.getElementById('bg');
 const place=()=>q.get('layout')||(q.has('fill')&&!look.bg?'full':look.layout); // fill: a design without a background fills the projector
 function fit(){const pl=place(),wide=pl==='full',fixed=wide||pl==='left',H=innerHeight,c=getComputedStyle(box),pad=parseFloat(c.paddingTop)+parseFloat(c.paddingBottom),soft=/clear|bold|line|quote/.test(B.className);let s=H*(wide?.066:pl==='left'?.05:.046)*look.scale;const room=(fixed?box.clientHeight:H*(soft?.56:.44))-pad;
   P.style.fontSize=s+'px';for(let i=0;i<46&&(P.offsetHeight+(C.textContent?C.offsetHeight+H*.011:0)>room+1||[...P.querySelectorAll('p')].some(x=>x.scrollWidth>x.clientWidth+2));i++){s*=.95;P.style.fontSize=s+'px'}}
@@ -53,7 +53,7 @@ async function back(){const id=look.bg||'';G.classList.toggle('on',!!id&&(box.cl
   const d=G.querySelector('.dim');if(d)d.style.opacity=look.dim??0}
 function draw(){const st=q.get('style')||look.style;B.className=(q.has('solid')?'solid ':'')+place()+' '+st+(look.bg?' pic':'')+(look.tone?'':' t0');const T=TONES[look.tone||''];['p','q','a'].forEach((v,i)=>T&&T[1]?B.style.setProperty('--'+v,T[i+1]):B.style.removeProperty('--'+v));
   P.replaceChildren(...(slide?slide.parts:[]).map(x=>{const d=document.createElement('div'),r=document.createElement('div'),p=document.createElement('p');d.className='part';d.lang=x.lang;r.className='ref';r.textContent=x.ref;p.textContent=x.text;d.append(r,p);useFont(x.lang,look.fonts?.[x.lang]).then(f=>{if(f){d.style.fontFamily=`"${f}","Mukta Malar","Nirmala UI",sans-serif`;fit()}});return d}));
-  C.textContent=look.credit&&slide?slide.parts.map(x=>x.version+(/CC BY/.test(x.credit)?' · '+x.credit.replace(/, eBible.org$/,''):'')).join('  |  '):'';fit()}
+  C.textContent=look.names&&slide?slide.parts.map(x=>x.version).join('  |  '):'';fit()}
 function on(m){if(m.look)look=m.look;if('slide'in m)slide=m.slide;const id=JSON.stringify([slide&&slide.at,slide&&slide.parts.map(x=>x.version)]);
   const vis='visible'in m?m.visible:box.classList.contains('on');
   if(id!==seen&&box.classList.contains('on')&&vis){box.classList.remove('on');setTimeout(()=>{draw();box.classList.add('on');back()},220)}else{if(vis||m.look)draw();box.classList.toggle('on',!!(vis&&slide));back()}seen=id}

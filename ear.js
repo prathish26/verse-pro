@@ -1,0 +1,3 @@
+// The microphone as 16-bit sound at 16000 Hz in pieces of 0.1 seconds: to notice pauses, and for Gemini.
+registerProcessor('ear',class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1600);this.n=0;this.s=0;this.c=0;this.p=0;this.k=16000/sampleRate}
+  process(i){const x=i[0];if(x.length)for(let k=0;k<x[0].length;k++){let v=0;for(const c of x)v+=c[k]/x.length;this.s+=v;this.c++;this.p+=this.k;if(this.p>=1){this.p-=1;this.b[this.n++]=Math.max(-1,Math.min(1,this.s/this.c))*32767;this.s=this.c=0;if(this.n===1600){this.port.postMessage(this.b.buffer,[this.b.buffer]);this.b=new Int16Array(1600);this.n=0}}}return true}});
