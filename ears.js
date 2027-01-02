@@ -17,17 +17,17 @@ async function listen(lang){hush();want=lang;why.start();const me=++round;naviga
   if(!g&&!Speech){want=null;return state('This browser cannot listen with Chrome speech. Choose Gemini in Settings, or open this page in Chrome.',false)}
   if(g||PICK){try{await openMic(me)}catch(e){if(me!==round)return;want=null;return state(e.name==='NotAllowedError'?'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.':'No microphone was found.',false)}if(me!==round)return}
   if(g)return gem.start(me);if(PICK){solo=false;quiet=0;fails=0;lane()}else run()}
-async function openMic(me){const id=localStorage.versepromic,o={echoCancellation:false,noiseSuppression:false,autoGainControl:true};
+async function openMic(me){const id=localStorage.versepromic,o={echoCancellation:false,noiseSuppression:localStorage.versepronoise!=='0',autoGainControl:true};
   const st=await navigator.mediaDevices.getUserMedia({audio:{...o,...(id?{deviceId:{exact:id}}:{})}}).catch(e=>{if(id&&e.name!=='NotAllowedError')return navigator.mediaDevices.getUserMedia({audio:o});throw e});
   if(me!==round)return st.getTracks().forEach(t=>t.stop());mic=st;const c=ctx||=new AudioContext();await c.resume();if(!c.ear){await c.audioWorklet.addModule('ear.js');c.ear=1}if(me!==round)return st.getTracks().forEach(t=>t.stop());
   src=c.createMediaStreamSource(st);ear=new AudioWorkletNode(c,'ear',{numberOfOutputs:0});src.connect(ear);ear.port.onmessage=e=>{const a=new Int16Array(e.data);let s=0;for(const x of a)s+=x*x;const v=Math.sqrt(s/a.length)/32768;byGemini()?(why.sound(v,v>.01),gem.feed(a,v)):beat(v)};
   st.getAudioTracks()[0].onended=()=>{if(me===round){hush();state('The microphone was unplugged. Press Start listening again.',false)}}}
 // ---- two listeners in Chrome
 const lanes=[];let n=0,quiet=0,floor=.004,spoke=false,fails=0,hold=0;
-function lane(){const d=ctx.createMediaStreamDestination(),r=new Speech(),l={id:++n,clean:quiet>2,r,t0:Date.now(),text:'',unplug(){try{src?.disconnect(d)}catch{}}};src.connect(d);spoke=false;lanes.push(l);r.lang=LANG[want];r.continuous=r.interimResults=true;r.maxAlternatives=4;
+function lane(){const d=ctx.createMediaStreamDestination(),r=new Speech(),l={id:++n,clean:quiet>2,r,t0:Date.now(),text:'',unplug(){try{src?.disconnect(d)}catch{}}};src.connect(d);spoke=false;lanes.push(l);r.lang=LANG[want];r.continuous=r.interimResults=true;r.maxAlternatives=5;
   const lang=want,me=round,tell=(final,others=[])=>{if(l.text)W.postMessage({lane:[l.id,l.text,lang,final,others.join('\n'),l.clean]})},view=()=>{const o=lanes.find(x=>x.text&&!x.end);if(o)show(o.text)};
   r.onstart=()=>{if(me===round&&!fails&&!why.hint)state('Listening')};
-  r.onresult=e=>{if(l.gone||me!==round)return;if(fails){fails=0;state('Listening')}let t='',last;for(const x of e.results){t+=' '+x[0].transcript.trim();last=x}t=t.trim();l.alts=last.isFinal&&e.results.length===1?[...last].map(x=>x.transcript):[];if(t!==l.text){why.word();l.text=t;tell(false);view()}};
+  r.onresult=e=>{if(l.gone||me!==round)return;if(fails){fails=0;state('Listening')}let t='',last;for(const x of e.results){t+=' '+x[0].transcript.trim();last=x}t=t.trim();const R=[...e.results];l.alts=last.isFinal?R.flatMap((x,i)=>[...x].slice(1).map(a=>R.map((y,k)=>k===i?a.transcript:y[0].transcript).join(' ').trim())).slice(0,14):[];if(t!==l.text){why.word();l.text=t;tell(false);view()}};
   r.onerror=e=>{if(l.gone||me!==round)return;const stop={'not-allowed':'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.','service-not-allowed':'This browser does not allow speech to text here. Choose Gemini in Settings.','language-not-supported':'This browser does not know this language. Choose Gemini in Settings.'}[e.error];
     if(stop){hush();state(stop,false)}else if(e.error==='aborted'&&!l.end)solo=true;else if(e.error==='network'&&++fails>2){hold=Date.now()+3000;state('The speech service does not answer. Trying again… Check the internet.',false)}};
   r.onend=()=>{if(l.gone)return;l.gone=true;l.unplug();const i=lanes.indexOf(l);if(i>=0)lanes.splice(i,1);if(me!==round)return;tell(true,l.alts);view()};
@@ -37,15 +37,15 @@ function beat(v){floor=v<floor?floor*.7+v*.3:Math.min(floor*1.01+1e-6,.03);const
   const t=Date.now(),on=lanes.filter(l=>!l.end),last=on.at(-1),age=last?t-last.t0:1e9;if(t<hold)return;
   for(const l of on)if(t-l.t0>=LIFE&&(on.length>1||solo||!l.text))finish(l); // 8 seconds: stop it, its words are complete in the next one
   for(const l of lanes)if(l.end&&t-l.end>3000){l.gone=true;l.r.abort();l.unplug();lanes.splice(lanes.indexOf(l),1)}
-  if(solo?!on.length:age>=LIFE||spoke&&(age>=TURN||quiet===3&&age>=1500)){if(on.length>2)finish(on[0]);lane()}} // also fresh in each short pause: Chrome easily misses the first word after one
+  if(solo?!on.length:age>=LIFE||spoke&&(age>=TURN||quiet===3&&age>=1500)){if(on.length>3){if(t-on[0].t0<5000)return;finish(on[0])}lane()}} // at most four, and none is cut before 5 seconds: a slow speaker pauses between the book and the verse. Also fresh in each short pause: Chrome easily misses the first word after one
 // ---- one listener, for phones and Edge: one sentence, or 8 seconds, then start again
 let rec=null,quick=0;
-function run(){if(!want||rec)return;const r=rec=new Speech(),lang=want,t0=Date.now();r.lang=LANG[lang];r.interimResults=true;r.continuous=false;
+function run(){if(!want||rec)return;const r=rec=new Speech(),lang=want,t0=Date.now();r.lang=LANG[lang];r.interimResults=true;r.continuous=false;r.maxAlternatives=5;
   let sent='',got=false,done=0,from0=0,timer,cut; // done: words already passed on as a finished sentence
   const words=t=>t.trim().split(/\s+/).filter(Boolean),end=()=>{clearTimeout(timer);if(sent)W.postMessage({heard:[sent,lang,true]});sent=''},fresh=ms=>{clearTimeout(cut);cut=setTimeout(()=>{if(r===rec)r.stop()},ms)};
   r.onstart=()=>{if(r===rec&&!why.hint)state('Listening')};
   r.onresult=e=>{if(r!==rec)return;fails=0;got=true;why.word();let part='';for(let i=from0;i<e.results.length;i++){const x=e.results[i],t=x[0].transcript;if(!t.trim())continue;
-      if(x.isFinal&&!(MOBILE&&x[0].confidence===0)){const w=words(t).slice(done).join(' ');clearTimeout(timer);if(w||sent)W.postMessage({heard:[w||sent,lang,true]});sent=part='';done=0;from0=i+1}else part+=t}const all=words(part);part=all.slice(done).join(' ');
+      if(x.isFinal&&!(MOBILE&&x[0].confidence===0)){const w=words(t).slice(done).join(' ');clearTimeout(timer);if(w||sent)W.postMessage({heard:[w||sent,lang,true,done?'':[...x].slice(1).map(a=>a.transcript).join('\n')]});sent=part='';done=0;from0=i+1}else part+=t}const all=words(part);part=all.slice(done).join(' ');
     if(part&&part!==sent){W.postMessage({heard:[sent=part,lang,false]});clearTimeout(timer);timer=setTimeout(()=>{end();done=all.length},all.length-done>40?0:1600);const age=Date.now()-t0;if(age>LIFE-500)fresh(age>LIFE+3000?0:450)}};
   r.onerror=e=>{if(r!==rec)return;const stop={'not-allowed':'The microphone is blocked. Allow it with the icon beside the web address, then press Start listening.','service-not-allowed':'This browser does not allow speech to text here. Choose Gemini in Settings, or open this page in Chrome.','audio-capture':'No microphone was found.','language-not-supported':'This browser does not know this language. Try Chrome.'}[e.error];
     if(stop){want=null;rec=null;state(stop,false)}else if(e.error==='network'&&++fails>2){want=null;rec=null;state('The speech service did not answer. Check the internet, or open this page in Chrome.',false)}};
